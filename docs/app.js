@@ -10,6 +10,8 @@ const QUEM=['Os dois','Cintia','Junior'];
 const FASE=['Orçamento recebido','Contratado','Descartado','Pesquisando']; /* valores guardados no banco */
 const FN={'Orçamento recebido':'Em análise','Contratado':'Aprovado','Descartado':'Não aprovado','Pesquisando':'Sem proposta'};
 const TIPO=['Local','Cerimônia','Buffet','Bebidas','Decoração e flores','Fotografia','Vídeo','Música','Roupas','Beleza','Papelaria','Bolo e doces','Alianças','Transporte','Hospedagem','Lua de mel','Outro'];
+/* etiquetas de prioridade: para juntar ou renomear, basta mudar aqui e ajustar os registros */
+const ETIQ=[['Indispensável','e1'],['Não acontece sem','e2'],['Vai ser legal ter lá','e3']],SEM='Sem etiqueta';
 const PEDIDO=['A pedir','Pedido feito','Aceitou','Não pode'];
 const ETAPAS=['Definir o texto','Criar a arte','Aprovar a arte','Produzir','Entregar','Concluído'];
 const ARTE={padrinhos:'Convite dos padrinhos',geral:'Convite dos convidados'};
@@ -25,6 +27,7 @@ const SUGESTOES=[
 const D={tarefas:[],fornecedores:[],convidados:[],artes:[]};
 let cfg={},pode=false,aba='inicio',form=null;
 const F={tarefas:'Todas',orcamentos:'Todos',convidados:'Todos',padrinhos:'Todos'};
+let lista='ampla'; /* convidados: lista ampla ou lista final */
 const TABS=['inicio','convidados','padrinhos','convites','tarefas','orcamentos','financeiro'];
 const TITULO={inicio:'Cintia & Junior',convidados:'Convidados',padrinhos:'Padrinhos',convites:'Convites',tarefas:'Tarefas',orcamentos:'Orçamentos',financeiro:'Financeiro'};
 const ic=k=>`<svg class="ic" aria-hidden="true"><use href="#i-${k}"/></svg>`;
@@ -110,7 +113,7 @@ function vInicio(){
   $('b-pagar').hidden=!c.abertos.length;
   const G=D.convidados,P=G.filter(g=>g.padrinho),sm=x=>soma(G.filter(g=>g.convite===x)),pq=x=>P.filter(g=>g.pedido===x).length;
   const et=k=>D.artes.find(a=>a.id===k)?.fase||'';
-  const az=[['convidados','Convidados',soma(G)-sm('Não vai'),G.length?sm('Confirmado')+' confirmados':'Lista vazia'],
+  const az=[['convidados','Convidados',soma(G),G.length?soma(G.filter(g=>g.na_final))+' na lista final':'Lista vazia'],
     ['padrinhos','Padrinhos',P.length,P.length?pq('Aceitou')+(pq('Aceitou')===1?' aceitou':' aceitaram'):'Ninguém marcado'],
     ['convites','Convites',Object.keys(ARTE).filter(k=>et(k)==='Concluído').length+' de 2','Padrinhos: '+et('padrinhos').toLowerCase()],
     ['financeiro','Aprovado',rs(Math.round(c.total)),c.teto?'de '+rs(c.teto):'Teto a definir']];
@@ -181,26 +184,44 @@ function baixa(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+ln.map(l=>l.map(cel).join(';')).join('\r\n')],{type:'text/csv'}));a.download='financeiro-casamento-'+hoje()+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
 $('baixar').onclick=baixa;
 function vConvidados(){
-  const G=D.convidados,f=F.convidados,b=$('busca').value.trim().toLowerCase(),s=x=>soma(G.filter(g=>g.convite===x));
-  $('gente').innerHTML=nums([['Na lista',soma(G)],['Confirmados',s('Confirmado')],['Aguardando',s('Convidado')],['Não vão',s('Não vai')]]);
-  chips('f-convidados',[['Todos'],...CONVITE.map(x=>[x]),['Lado da Cintia'],['Lado do Junior']]);
-  const v=G.filter(g=>(f==='Todos'||g.convite===f||(f==='Lado da Cintia'&&g.lado==='Cintia')||(f==='Lado do Junior'&&g.lado==='Junior'))&&(!b||(g.nome+' '+(g.obs||'')).toLowerCase().includes(b))).sort((a,c)=>String(a.nome).localeCompare(String(c.nome),'pt-BR'));
-  $('l-convidados').innerHTML=v.length?`<p class="grupo">${pess(soma(v))} em ${v.length===1?'1 convite':v.length+' convites'}</p><ul class="cartao">${v.map(liGente).join('')}</ul>`:
-    G.length?vazio('lirio','Ninguém encontrado.'):vazio('lirio','Copiem os nomes do bloco de notas ou do WhatsApp, um por linha, e colem de uma vez.','<button class="pri" data-colar>Colar vários nomes</button>');
+  const G=D.convidados,b=$('busca').value.trim().toLowerCase(),fin=G.filter(g=>g.na_final),ampla=lista==='ampla',base=ampla?G:fin;
+  const s=x=>soma(fin.filter(g=>g.convite===x)),et=x=>G.filter(g=>(g.etiqueta||SEM)===x);
+  document.querySelectorAll('[data-lista]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.lista===lista));
+  $('gente').innerHTML=nums(ampla?[['Na lista ampla',soma(G)],['Na lista final',soma(fin)],[SEM,soma(et(SEM))]]:[['Na final',soma(fin)],['Confirmados',s('Confirmado')],['Aguardando',s('Convidado')],['Não vão',s('Não vai')]]);
+  $('gente').classList.toggle('tres',ampla);
+  const ops=ampla?[['Todos'],...ETIQ.map(([e])=>[e,et(e).length]),[SEM,et(SEM).length],['Lado da Cintia'],['Lado do Junior']]:[['Todos'],...CONVITE.map(x=>[x]),['Lado da Cintia'],['Lado do Junior']];
+  if(!ops.some(o=>o[0]===F.convidados))F.convidados='Todos';const f=F.convidados;chips('f-convidados',ops);
+  const v=base.filter(g=>(f==='Todos'||(ampla?(g.etiqueta||SEM)===f:g.convite===f)||(f==='Lado da Cintia'&&g.lado==='Cintia')||(f==='Lado do Junior'&&g.lado==='Junior'))&&(!b||(g.nome+' '+(g.obs||'')).toLowerCase().includes(b))).sort((a,c)=>String(a.nome).localeCompare(String(c.nome),'pt-BR'));
+  const fora=v.filter(g=>!g.na_final),sem=et(SEM).length;
+  $('l-convidados').innerHTML=(ampla&&sem&&!b?`<button class="pri largo primeiro" data-etiquetar>Etiquetar ${sem===1?'1 convidado':sem+' convidados'}</button>`:'')+(v.length?`<p class="grupo">${pess(soma(v))} em ${v.length===1?'1 convite':v.length+' convites'}${ampla?'. Toque no círculo para pôr na lista final.':''}</p><ul class="cartao">${v.map(liGente).join('')}</ul>${ampla&&fora.length&&f!=='Todos'&&f!==SEM&&!b?`<button class="sec largo" data-todos-final>Pôr ${fora.length===1?'este':'estes '+fora.length} na lista final</button>`:''}`:
+    !G.length?vazio('lirio','Copiem os nomes do bloco de notas ou do WhatsApp, um por linha, e colem de uma vez.','<button class="pri" data-colar>Colar vários nomes</button>'):!base.length?vazio('lirio','A lista final começa vazia. Na lista ampla, toquem no círculo de quem vocês vão convidar de fato.','<button class="pri" data-lista="ampla">Ir para a lista ampla</button>'):vazio('lirio','Ninguém encontrado.'));
+  vConvidados.fora=fora.map(g=>g.id);
 }
+const etiqueta=e=>`<span class="etq ${ETIQ.find(x=>x[0]===e)?.[1]||''}">${esc(e||'Etiquetar')}</span>`;
+async function varios(ids,m){for(const id of ids)if(!await gravar('convidados',id,'update',m))return false;return true}
+/* folha para etiquetar: um convidado, ou todos os que faltam em sequência */
+function etiquetar(id,seq){
+  const g=D.convidados.find(x=>x.id===id);if(!g)return;const falta=seq?D.convidados.filter(x=>!x.etiqueta&&!seq.has(x.id)).length:0;
+  folha(esc(g.nome),`${seq?`<p class="mudo">${falta===1?'Falta 1':'Faltam '+falta}</p>`:''}<div class="opcoes">${ETIQ.map(([e,c])=>`<button type="button" class="etq ${c}" data-poe="${e}" aria-pressed="${g.etiqueta===e}">${e}</button>`).join('')}${seq?'<button type="button" data-pula>Pular</button>':g.etiqueta?'<button type="button" data-poe="">Tirar etiqueta</button>':''}</div>`);
+  const prox=()=>{const p=D.convidados.filter(x=>!x.etiqueta&&!seq.has(x.id)).sort((a,c)=>String(a.nome).localeCompare(String(c.nome),'pt-BR'))[0];if(p)etiquetar(p.id,seq);else{$('dlg').close();toast(seq.size?'Os que você pulou continuam sem etiqueta.':'Todos com etiqueta.')}};
+  $('form').querySelectorAll('[data-poe]').forEach(b=>b.onclick=async()=>{$('form').querySelectorAll('button').forEach(x=>x.disabled=true);
+    const ok=await gravar('convidados',id,'update',{etiqueta:b.dataset.poe});if(!$('dlg').open)return;
+    if(!ok)return $('form').querySelectorAll('button').forEach(x=>x.disabled=false);seq?prox():$('dlg').close()});
+  const pu=$('form').querySelector('[data-pula]');if(pu)pu.onclick=()=>{seq.add(id);prox()}}
 const nums=l=>l.map(([a,b])=>`<div><b>${b}</b><span>${a}</span></div>`).join('');
 const inicial=s=>esc([...String(s||'?').trim()][0]?.toUpperCase()||'?');
 const COR={'Confirmado':'ok','Aceitou':'ok','Não vai':'tarde','Não pode':'tarde'};
 function liGente(g){const pd=aba==='padrinhos',st=pd?g.pedido:g.convite;
-  return `<li class="it"><span class="bola" aria-hidden="true">${inicial(g.nome)}</span><button class="corpo" data-abre="convidados/${esc(g.id)}"><span class="nome">${esc(g.nome)}</span><span class="meta">${!pd&&g.padrinho?'<span class="dec">Padrinhos</span>':''}${qtd(g)>1?`<span>${pess(qtd(g))}</span>`:''}<span>${g.lado==='Cintia'?'Lado da Cintia':g.lado==='Junior'?'Lado do Junior':'Dos dois'}</span>${g.obs?`<span>${esc(g.obs)}</span>`:''}</span></button><span class="selo ${COR[st]||''}">${esc(st)}</span></li>`}
+  const am=!pd&&lista==='ampla';
+  return `<li class="it">${am?`<button class="marca" role="checkbox" aria-checked="${!!g.na_final}" aria-label="Na lista final: ${esc(g.nome)}" data-final="${esc(g.id)}"><i></i></button>`:`<span class="bola" aria-hidden="true">${inicial(g.nome)}</span>`}<button class="corpo" data-abre="convidados/${esc(g.id)}"><span class="nome">${esc(g.nome)}</span><span class="meta">${!pd&&g.padrinho?'<span class="dec">Padrinhos</span>':''}${qtd(g)>1?`<span>${pess(qtd(g))}</span>`:''}<span>${g.lado==='Cintia'?'Lado da Cintia':g.lado==='Junior'?'Lado do Junior':'Dos dois'}</span>${g.obs?`<span>${esc(g.obs)}</span>`:''}</span></button>${am?`<button class="etq-bt" data-etq="${esc(g.id)}" aria-label="Etiqueta de ${esc(g.nome)}: ${esc(g.etiqueta||'nenhuma')}">${etiqueta(g.etiqueta)}</button>`:`<span class="selo ${COR[st]||''}">${esc(st)}</span>`}</li>`}
 function vPadrinhos(){const P=D.convidados.filter(g=>g.padrinho),q=x=>P.filter(g=>g.pedido===x).length,f=F.padrinhos;
   $('n-padrinhos').innerHTML=nums([['Convites',P.length],['Aceitaram',q('Aceitou')],['Aguardando',q('Pedido feito')],['A pedir',q('A pedir')]]);
   chips('f-padrinhos',[['Todos'],...PEDIDO.map(x=>[x])]);
   const v=P.filter(g=>f==='Todos'||g.pedido===f).sort((a,c)=>String(a.nome).localeCompare(String(c.nome),'pt-BR'));
   $('l-padrinhos').innerHTML=v.length?`<ul class="cartao">${v.map(liGente).join('')}</ul>`:P.length?vazio('lirio','Ninguém neste filtro.'):vazio('lirio','Nenhum padrinho ou madrinha ainda. Colem os nomes ou marquem alguém na lista de convidados.','<button class="pri" data-colar>Colar nomes</button>')}
 function vConvites(){$('l-convites').innerHTML=Object.keys(ARTE).map(k=>{const a=D.artes.find(x=>x.id===k);if(!a)return'';
-  const e=ETAPAS.indexOf(a.fase),q=D.convidados.filter(g=>k==='geral'||g.padrinho).length,at=valida(a.prazo)&&e<5&&dist(a.prazo)<0;
-  return `<div class="cartao convite"><h2>${ARTE[k]}</h2><p class="mudo">${q===1?'1 convite':q+' convites'} na lista. <span class="${at?'tarde':''}">${valida(a.prazo)?(at?'Era para ':'Entregar até ')+curta(a.prazo)+'.':'Sem prazo de entrega.'}</span></p>
+  const e=ETAPAS.indexOf(a.fase),q=D.convidados.filter(g=>k==='geral'?g.na_final:g.padrinho).length,at=valida(a.prazo)&&e<5&&dist(a.prazo)<0;
+  return `<div class="cartao convite"><h2>${ARTE[k]}</h2><p class="mudo">${q===1?'1 convite':q+' convites'}${k==='geral'?' na lista final':''}. <span class="${at?'tarde':''}">${valida(a.prazo)?(at?'Era para ':'Entregar até ')+curta(a.prazo)+'.':'Sem prazo de entrega.'}</span></p>
    <ol>${ETAPAS.slice(0,5).map((x,i)=>`<li class="${i<e?'foi':i===e?'agora':''}">${x}</li>`).join('')}</ol>
    <div class="acoes"><button class="sec" data-abre="artes/${k}">Editar</button>${e<5?`<button class="pri" data-avanca="${k}">Concluir etapa</button>`:'<span class="selo ok">Concluído</span>'}</div></div>`}).join('')}
 const V={inicio:vInicio,padrinhos:vPadrinhos,convites:vConvites,tarefas:vTarefas,orcamentos:vOrcamentos,financeiro:vFinanceiro,convidados:vConvidados};
@@ -208,7 +229,7 @@ let pend=0;
 function contaMenu(){const n={tarefas:D.tarefas.filter(t=>!t.feita).length,convidados:soma(D.convidados),padrinhos:D.convidados.filter(g=>g.padrinho).length,orcamentos:D.fornecedores.filter(x=>x.fase==='Orçamento recebido').length};
   document.querySelectorAll('[data-n]').forEach(e=>e.textContent=n[e.dataset.n]||'')}
 function pinta(){if(pend)return;pend=requestAnimationFrame(()=>{pend=0;
-  const a=document.activeElement,ch=a&&['data-feita','data-abre','data-filtro'].find(x=>a.hasAttribute?.(x)),val=ch&&a.getAttribute(ch);
+  const a=document.activeElement,ch=a&&['data-feita','data-final','data-etq','data-abre','data-filtro'].find(x=>a.hasAttribute?.(x)),val=ch&&a.getAttribute(ch);
   V[aba]();contaMenu();if(ch)[...document.querySelectorAll(`#${aba} [${ch}]`)].find(x=>x.getAttribute(ch)===val)?.focus({preventScroll:true})})}
 function vai(t,sobe=true){aba=TABS.includes(t)?t:'inicio';TABS.forEach(x=>$(x).hidden=x!==aba);fechaMenu();
   $('titulo').textContent=TITULO[aba];
@@ -237,10 +258,10 @@ const pagLinha=(p={})=>`<div class="pag"><label>Valor<input name="p-valor" input
 const CAMPOS={
  tarefas:x=>`<label>Tarefa<input name="titulo" maxlength="200" value="${esc(x.titulo)}"></label><div class="dupla"><label>Quem cuida<select name="quem">${op(QUEM,x.quem||'Os dois')}</select></label><label>Prazo<input name="prazo" type="date" value="${esc(x.prazo)}"></label></div>${x.meses&&!x.prazo?`<p class="mudo">${valida(cfg.data)?`Prazo sugerido: ${curta(prazo(x).d)} (preencha só se quiser outro)`:'O prazo sugerido aparece quando a data do casamento for definida.'}</p>`:''}<label class="caixa"><input name="decisao" type="checkbox"${x.decisao?' checked':''}>Precisamos decidir juntos</label><label>Observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
  fornecedores:x=>`<label>Fornecedor<input name="nome" maxlength="120" value="${esc(x.nome)}"></label><div class="dupla"><label>Tipo<select name="tipo">${op(TIPO,x.tipo||'Local')}</select></label><label>Situação<select name="fase">${FASE.map(k=>`<option value="${k}"${k===(x.fase||FASE[0])?' selected':''}>${FN[k]}</option>`).join('')}</select></label><label>Valor total (R$)<input name="valor" inputmode="decimal" value="${esc(x.valorTxt??campo(x.valor))}"></label><label>Contato<input name="contato" maxlength="200" placeholder="Telefone ou Instagram" value="${esc(x.contato)}"></label></div><div><p style="font-size:15px;margin-bottom:6px">Pagamentos</p><div id="pags">${(x.pagamentos||[]).map(pagLinha).join('')}</div><button type="button" class="sec" data-mais>Adicionar pagamento</button></div><label>Observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
- convidados:x=>`<label>Nome<input name="nome" maxlength="160" placeholder="Pessoa, casal ou família" value="${esc(x.nome)}"></label><div class="dupla"><label>Quantas pessoas<input name="pessoas" type="number" min="1" max="50" value="${esc(x.pessoas??1)}"></label><label>Convite<select name="convite">${op(CONVITE,x.convite||'A convidar')}</select></label><label class="caixa"><input name="padrinho" type="checkbox"${x.padrinho?' checked':''}>É padrinho ou madrinha</label><label class="so-padrinho">Pedido<select name="pedido">${op(PEDIDO,x.pedido||'A pedir')}</select></label><label>De quem é<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><label>Telefone<input name="fone" type="tel" maxlength="40" value="${esc(x.fone)}"></label></div><label>Observações<textarea name="obs" maxlength="2000" placeholder="Restrição alimentar, mora longe, precisa de hospedagem">${esc(x.obs)}</textarea></label>`,
+ convidados:x=>`<label>Nome<input name="nome" maxlength="160" placeholder="Pessoa, casal ou família" value="${esc(x.nome)}"></label><div class="dupla"><label>Quantas pessoas<input name="pessoas" type="number" min="1" max="50" value="${esc(x.pessoas??1)}"></label><label>Etiqueta<select name="etiqueta"><option value="">${SEM}</option>${op(ETIQ.map(e=>e[0]),x.etiqueta)}</select></label><label class="caixa"><input name="na_final" type="checkbox"${x.na_final?' checked':''}>Na lista final</label><label>Convite<select name="convite">${op(CONVITE,x.convite||'A convidar')}</select></label><label class="caixa"><input name="padrinho" type="checkbox"${x.padrinho?' checked':''}>É padrinho ou madrinha</label><label class="so-padrinho">Pedido<select name="pedido">${op(PEDIDO,x.pedido||'A pedir')}</select></label><label>De quem é<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><label>Telefone<input name="fone" type="tel" maxlength="40" value="${esc(x.fone)}"></label></div><label>Observações<textarea name="obs" maxlength="2000" placeholder="Restrição alimentar, mora longe, precisa de hospedagem">${esc(x.obs)}</textarea></label>`,
  cfg:x=>`<div class="dupla"><label>Data do casamento<input name="data" type="date" value="${esc(x.data)}"></label><label>Horário<input name="hora" type="time" value="${esc(x.hora)}"></label></div><label class="caixa"><input name="hora_certa" type="checkbox"${x.hora_certa?' checked':''}>Horário confirmado</label><label>Local<input name="local" maxlength="160" value="${esc(x.local)}"></label><label>Teto de gastos (R$)<input name="teto" inputmode="decimal" value="${esc(x.tetoTxt??campo(x.teto))}"></label>`,
  artes:x=>`<label>Etapa atual<select name="fase">${op(ETAPAS,x.fase)}</select></label><label>Entregar até<input name="prazo" type="date" value="${esc(x.prazo)}"></label><label>Link da arte<input name="link" type="url" maxlength="500" placeholder="https://" value="${esc(x.link)}"></label>${/^https:\/\//.test(x.link||'')?`<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir a arte</a>`:''}<label>Texto e observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
- colar:x=>`<label>Um nome por linha<textarea name="nomes" style="min-height:200px">${esc(x.nomes)}</textarea></label><label>De quem são<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><label class="caixa"><input name="padrinho" type="checkbox"${x.padrinho?' checked':''}>São padrinhos e madrinhas</label><p class="mudo">Cada linha entra como 1 pessoa, ainda a convidar. Nomes que já estão na lista são ignorados.</p>`
+ colar:x=>`<label>Um nome por linha<textarea name="nomes" style="min-height:200px">${esc(x.nomes)}</textarea></label><label>De quem são<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><label>Etiqueta<select name="etiqueta"><option value="">${SEM}</option>${op(ETIQ.map(e=>e[0]),x.etiqueta)}</select></label><label class="caixa"><input name="padrinho" type="checkbox"${x.padrinho?' checked':''}>São padrinhos e madrinhas</label><p class="mudo">Cada linha entra como 1 pessoa, ainda a convidar. Nomes que já estão na lista são ignorados.</p>`
 };
 const TIT={tarefas:'tarefa',fornecedores:'orçamento',convidados:'convidado'};
 function abre(tipo,id,rasc){
@@ -258,7 +279,7 @@ function cru(){ /* valores como digitados, também usados no rascunho */
 async function salva(){
   const{tipo,id,antes}=form,o=cru(),erro=m=>{$('erro').textContent=m};erro('');
   if(tipo==='tarefas'&&!o.titulo)return erro('Escreva a tarefa.');
-  if(tipo==='convidados'){if(!o.nome)return erro('Escreva o nome.');o.pessoas=Math.min(50,Math.max(1,Math.round(+o.pessoas)||1))}
+  if(tipo==='convidados'){if(!o.nome)return erro('Escreva o nome.');o.pessoas=Math.min(50,Math.max(1,Math.round(+o.pessoas)||1));if(o.convite!=='A convidar')o.na_final=true}
   if(tipo==='artes'&&o.link&&!/^https:\/\//.test(o.link))return erro('O link precisa começar com https://');
   if(tipo==='cfg'){o.teto=lerValor(o.teto);if(o.teto===null)return erro('Confira o teto. Exemplo: 12.500,00')}
   if(tipo==='fornecedores'){if(!o.nome)return erro('Escreva o nome do fornecedor.');o.valor=lerValor(o.valor);if(o.valor===null)return erro('Confira o valor total. Exemplo: 12.500,00');
@@ -271,7 +292,7 @@ async function salva(){
     const ja=new Set(D.convidados.map(g=>String(g.nome).toLowerCase())),nv=[];
     o.nomes.split('\n').map(l=>l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,'').trim().slice(0,160)).forEach(l=>{if(l&&!ja.has(l.toLowerCase())){ja.add(l.toLowerCase());nv.push(l)}});
     if(!nv.length){bt.disabled=false;return erro('Nenhum nome novo para adicionar.')}
-    let k=0;for(const nome of nv){bt.textContent=`Salvando ${k+1} de ${nv.length}`;if(!await gravar('convidados',novoId(),'insert',{nome,pessoas:1,convite:'A convidar',lado:o.lado,padrinho:o.padrinho,pedido:'A pedir',fone:'',obs:''})){ok=false;break}k++}
+    let k=0;for(const nome of nv){bt.textContent=`Salvando ${k+1} de ${nv.length}`;if(!await gravar('convidados',novoId(),'insert',{nome,pessoas:1,convite:'A convidar',lado:o.lado,padrinho:o.padrinho,pedido:'A pedir',etiqueta:o.etiqueta,fone:'',obs:''})){ok=false;break}k++}
     if(ok)toast(k===1?'1 convite adicionado.':k+' convites adicionados.');else if(k)erro(`${k} de ${nv.length} foram salvos. Salve de novo para completar.`);
   }else if(tipo==='cfg'){ok=await gravar('config','casamento','update',o)}
   else if(id){const m={};for(const k in o)if(JSON.stringify(o[k])!==JSON.stringify(antes?.[k]))m[k]=o[k];if(Object.keys(m).length)ok=await gravar(tipo,id,'update',m)}
@@ -298,6 +319,11 @@ document.addEventListener('click',async ev=>{
   else if('colar'in d)abre('colar',null,{padrinho:aba==='padrinhos'});
   else if('sugerir'in d||b.id==='sugerir'){b.disabled=true;await sugere();b.disabled=false}
   else if(d.feita){const t=D.tarefas.find(x=>x.id===d.feita);if(t){const m={feita:!t.feita,feita_em:t.feita?null:new Date().toISOString()};Object.assign(t,m);pinta();gravar('tarefas',t.id,'update',m)}}
+  else if(d.lista){lista=d.lista;F.convidados='Todos';pinta()}
+  else if(d.final){const g=D.convidados.find(x=>x.id===d.final);if(g){const m={na_final:!g.na_final};if(!m.na_final&&g.convite!=='A convidar')return toast('Esta pessoa já foi convidada. Mude o convite dela antes de tirar.');Object.assign(g,m);pinta();gravar('convidados',g.id,'update',m)}}
+  else if(d.etq)etiquetar(d.etq);
+  else if('etiquetar'in d){const p=D.convidados.filter(x=>!x.etiqueta).sort((a,c)=>String(a.nome).localeCompare(String(c.nome),'pt-BR'))[0];if(p)etiquetar(p.id,new Set())}
+  else if('todosFinal'in d){const ids=[...vConvidados.fora];b.disabled=true;b.textContent='Salvando…';if(await varios(ids,{na_final:true}))toast((ids.length===1?'1 convite':ids.length+' convites')+' na lista final.','Desfazer',()=>varios(ids,{na_final:false}));else pinta()}
   else if(d.filtro){F[aba]=d.filtro;pinta()}
   else if('fecha'in d)$('dlg').close();
   else if('mais'in d){$('pags').insertAdjacentHTML('beforeend',pagLinha());$('pags').lastElementChild.querySelector('input').focus()}

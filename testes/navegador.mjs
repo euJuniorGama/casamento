@@ -16,7 +16,7 @@ const url = `http://localhost:${srv.address().port}/`;
 
 const falso = () => {
   const T = window.T = { membros: [{ user_id: 'u1', nome: 'Junior' }], config: [{ id: 'casamento', data: null, local: '', teto: 0, hora: '', hora_certa: false }], tarefas: [], fornecedores: [], convidados: [], artes: ['padrinhos', 'geral'].map((id) => ({ id, fase: 'Definir o texto', prazo: null, link: '', obs: '' })) };
-  const padrao = { tarefas: { prazo: null, meses: null, decisao: false, obs: '', feita: false, feita_em: null }, fornecedores: {}, convidados: { padrinho: false, pedido: 'A pedir' } };
+  const padrao = { tarefas: { prazo: null, meses: null, decisao: false, obs: '', feita: false, feita_em: null }, fornecedores: {}, convidados: { padrinho: false, pedido: 'A pedir', etiqueta: '', na_final: false } };
   window.falha = false; let sessao = null; const ouve = [];
   window.remoto = (t) => ouve.filter((o) => o[0] === t).forEach((o) => o[1]());
   const from = (t) => { let op = 'sel', d, f = null; const b = {
@@ -94,6 +94,16 @@ await p.click('text=Família Teste'); await p.fill('[name=pessoas]', '4'); await
 await p.click('text=Bruno Teste'); await p.click('[data-apagar]'); await p.waitForFunction(() => T.convidados.length === 2); await p.click('text=Desfazer'); await p.waitForFunction(() => T.convidados.length === 3);
 await p.waitForSelector('text=Bruno Teste'); await foto('07-convidados'); await larga(p);
 await p.fill('#busca', 'fam'); await p.waitForFunction(() => document.querySelectorAll('#l-convidados li').length === 1); await p.fill('#busca', '');
+
+// etiquetas e lista final
+await p.waitForTimeout(100); assert.equal(await p.evaluate(() => T.convidados.find((g) => g.nome === 'Família Teste').na_final), true);
+await p.click('[data-etiquetar]'); assert.match(await txt('dialog'), /Ana Teste/); await p.click('[data-poe="Indispensável"]'); await p.waitForFunction(() => document.querySelector('#dlg-t').textContent === 'Bruno Teste'); await p.waitForTimeout(300); await foto('20-dlg-etiqueta'); await p.click('[data-pula]');
+await p.waitForFunction(() => document.querySelector('#dlg-t').textContent === 'Família Teste'); await p.click('[data-poe="Vai ser legal ter lá"]'); await p.waitForFunction(() => !document.querySelector('#dlg').open); assert.equal(await p.evaluate(() => T.convidados.filter((g) => g.etiqueta).length), 2);
+await p.locator('li', { hasText: 'Bruno Teste' }).locator('[data-etq]').click(); await p.click('[data-poe="Não acontece sem"]'); await p.waitForFunction(() => T.convidados.every((g) => g.etiqueta)); await p.waitForTimeout(100); await foto('21-ampla'); await larga(p);
+await p.click('#f-convidados [data-filtro="Indispensável"]'); await p.click('[data-todos-final]'); await p.waitForFunction(() => T.convidados.filter((g) => g.na_final).length === 2); await p.click('text=Desfazer'); await p.waitForFunction(() => T.convidados.filter((g) => g.na_final).length === 1); await p.waitForTimeout(60);
+await p.click('#f-convidados [data-filtro=Todos]'); await p.locator('li', { hasText: 'Ana Teste' }).locator('[data-final]').click(); await p.waitForFunction(() => T.convidados.filter((g) => g.na_final).length === 2);
+await p.locator('li', { hasText: 'Família Teste' }).locator('[data-final]').click(); await p.waitForSelector('text=já foi convidada');
+await p.click('[data-lista=final]'); await p.waitForFunction(() => document.querySelectorAll('#l-convidados li').length === 2); await foto('22-final'); await larga(p); await p.click('[data-lista=ampla]');
 
 // padrinhos e convites
 await p.click('#abre-menu'); await p.waitForTimeout(300); await p.click('#menu [data-tab=padrinhos]'); await p.waitForSelector('text=Nenhum padrinho'); await p.click('#l-padrinhos [data-colar]'); assert.equal(await p.isChecked('[name=padrinho]'), true); await p.fill('[name=nomes]', 'Casal Padrinho Teste'); await p.click('dialog .pri');
