@@ -20,9 +20,9 @@
   <img src="img/monograma.png" alt="Monograma C e J">
   <nav aria-label="Seções">
     <button data-tab="inicio"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5M6 10v10h12V10"/></svg>Início</button>
+    <button data-tab="convidados"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.8 3.500 2.700 3.500 5.500"/></svg>Convidados</button>
     <button data-tab="tarefas"><svg viewBox="0 0 24 24"><path d="m4 6 1.5 1.5L8 5M4 13l1.500 1.500L8 12M4 20l1.500 1.500L8 19M12 6.500h8M12 13.500h8M12 20.500h8"/></svg>Tarefas</button>
     <button data-tab="fornecedores"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg>Fornecedores</button>
-    <button data-tab="convidados"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.8 3.500 2.700 3.500 5.500"/></svg>Convidados</button>
   </nav>
 </div>
 <div id="aviso" role="status" hidden></div>
@@ -39,10 +39,11 @@
   </div>
   <div id="comeco"></div>
   <div class="blocos">
+    <div class="bloco"><header><h2>Convidados</h2><button class="link" data-tab="convidados">Ver lista</button></header><div id="h-gente" class="dado"></div><header style="margin-top:20px"><h2>Padrinhos</h2><button class="link" data-padrinhos>Ver padrinhos</button></header><div id="h-padrinhos" class="dado"></div></div>
+    <div class="bloco"><header><h2>Convites</h2></header><ul id="h-convites"></ul></div>
     <div class="bloco"><header><h2>Próximos passos</h2><button class="link" data-tab="tarefas">Ver tarefas</button></header><ul id="h-passos"></ul></div>
     <div class="bloco"><header><h2>Decidir juntos</h2></header><ul id="h-decidir"></ul></div>
     <div class="bloco"><header><h2>Dinheiro</h2><button class="link" data-tab="fornecedores">Ver fornecedores</button></header><div id="h-dinheiro" class="dado"></div><ul id="h-pagar"></ul></div>
-    <div class="bloco"><header><h2>Convidados</h2><button class="link" data-tab="convidados">Ver lista</button></header><div id="h-gente" class="dado"></div></div>
   </div>
   <div class="rodape"><span class="mudo" id="eu"></span><button class="link" id="convidar">Dar acesso ou nova senha</button><button class="link" id="sair">Sair</button></div>
 </section>

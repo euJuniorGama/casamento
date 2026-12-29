@@ -94,3 +94,5 @@ dialog label{display:grid;gap:4px;font-size:15px}
 #entrar label{display:grid;gap:4px;font-size:15px}
 .rodape{margin-top:44px;padding-top:12px;border-top:1px solid var(--linho);display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center}
 .codigo{font-size:26px;font-weight:600;text-align:center;letter-spacing:.04em;user-select:all;-webkit-user-select:all}
+.passos{display:flex;gap:4px;margin:7px 0 5px;max-width:320px}.passos i{flex:1;height:7px;border-radius:4px;background:var(--linho)}.passos .foi{background:var(--rio)}.passos .agora{background:var(--ouro)}
+form:not(:has([name=padrinho]:checked)) .so-padrinho{visibility:hidden}

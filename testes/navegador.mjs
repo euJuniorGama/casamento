@@ -15,8 +15,8 @@ const srv = createServer(async (r, w) => {
 const url = `http://localhost:${srv.address().port}/`;
 
 const falso = () => {
-  const T = window.T = { membros: [{ user_id: 'u1', nome: 'Junior' }], config: [{ id: 'casamento', data: null, local: '', teto: 0, hora: '', hora_certa: false }], tarefas: [], fornecedores: [], convidados: [] };
-  const padrao = { tarefas: { prazo: null, meses: null, decisao: false, obs: '', feita: false, feita_em: null }, fornecedores: {}, convidados: {} };
+  const T = window.T = { membros: [{ user_id: 'u1', nome: 'Junior' }], config: [{ id: 'casamento', data: null, local: '', teto: 0, hora: '', hora_certa: false }], tarefas: [], fornecedores: [], convidados: [], artes: ['padrinhos', 'geral'].map((id) => ({ id, fase: 'Definir o texto', prazo: null, link: '', obs: '' })) };
+  const padrao = { tarefas: { prazo: null, meses: null, decisao: false, obs: '', feita: false, feita_em: null }, fornecedores: {}, convidados: { padrinho: false, pedido: 'A pedir' } };
   window.falha = false; let sessao = null; const ouve = [];
   window.remoto = (t) => ouve.filter((o) => o[0] === t).forEach((o) => o[1]());
   const from = (t) => { let op = 'sel', d, f = null; const b = {
@@ -56,7 +56,7 @@ await p.waitForSelector('#comeco .painel'); await foto('02-vazio'); await larga(
 const em = (n) => p.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, n);
 await p.click('#contagem [data-cfg]'); await p.fill('[name=data]', await em(200)); await p.fill('[name=hora]', '16:00'); await p.fill('[name=teto]', '40 mil'); await p.click('dialog .pri');
 assert.match(await txt('#erro'), /Confira o teto/); await p.fill('[name=teto]', '40.000,00'); await p.click('dialog .pri');
-await p.waitForSelector('.conta b'); assert.equal(await txt('.conta b'), '200'); assert.match(await txt('#contagem'), /às 16:00 \(a confirmar\)/); assert.equal(await p.evaluate(() => T.config[0].teto), 40000);
+await p.waitForSelector('.conta b'); assert.equal(await txt('.conta b'), '200'); assert.match(await txt('#contagem'), /às 16:00 \(a\sconfirmar\)/); assert.equal(await p.evaluate(() => T.config[0].teto), 40000);
 
 // lista sugerida, tarefa rápida, concluir
 await p.click('[data-sugerir]'); await p.waitForFunction(() => T.tarefas.length === 26); await p.waitForSelector('#l-tarefas li');
@@ -80,6 +80,13 @@ await p.click('text=Família Teste'); await p.fill('[name=pessoas]', '4'); await
 await p.click('text=Bruno Teste'); await p.click('[data-apagar]'); await p.waitForFunction(() => T.convidados.length === 2); await p.click('text=Desfazer'); await p.waitForFunction(() => T.convidados.length === 3);
 await p.waitForSelector('text=Bruno Teste'); await foto('07-convidados'); await larga(p);
 await p.fill('#busca', 'fam'); await p.waitForFunction(() => document.querySelectorAll('#l-convidados li').length === 1); await p.fill('#busca', '');
+
+// padrinhos e convites
+await p.click('#f-convidados [data-filtro=Padrinhos]'); await p.waitForSelector('text=Nenhum padrinho'); await p.click('#colar'); assert.equal(await p.isChecked('[name=padrinho]'), true); await p.fill('[name=nomes]', 'Casal Padrinho Teste'); await p.click('dialog .pri');
+await p.click('text=Casal Padrinho Teste'); await p.selectOption('[name=pedido]', 'Aceitou'); await foto('12-dlg-convidado'); await p.click('dialog .pri'); await p.waitForFunction(() => T.convidados.some((g) => g.padrinho && g.pedido === 'Aceitou')); await p.waitForSelector('text=Padrinhos: aceitou'); await foto('13-padrinhos'); await larga(p);
+await p.click('#f-convidados [data-filtro=Todos]'); await p.click('nav [data-tab=inicio]'); await p.waitForFunction(() => document.querySelector('#h-padrinhos').innerText.includes('1 de 1'));
+await p.click('[data-abre="artes/padrinhos"]'); await p.selectOption('[name=fase]', 'Criar a arte'); await p.fill('[name=link]', 'javascript:alert(1)'); await p.click('dialog .pri'); assert.match(await txt('#erro'), /https/); await p.fill('[name=link]', 'https://exemplo.com/a'); await p.click('dialog .pri');
+await p.waitForSelector('text=Agora: criar a arte'); await p.click('nav [data-tab=convidados]');
 
 // mudança vinda do outro aparelho e falha de rede sem perder o que foi digitado
 await p.evaluate(() => { T.convidados.push({ id: 'r1', nome: 'Remota Teste', pessoas: 1, convite: 'A convidar', lado: 'Cintia', fone: '', obs: '' }); remoto('convidados'); }); await p.waitForSelector('text=Remota Teste');

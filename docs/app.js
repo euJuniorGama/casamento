@@ -9,6 +9,9 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const QUEM=['Os dois','Cintia','Junior'];
 const FASE=['Pesquisando','Orçamento recebido','Contratado','Descartado'];
 const TIPO=['Local','Cerimônia','Buffet','Bebidas','Decoração e flores','Fotografia','Vídeo','Música','Roupas','Beleza','Papelaria','Bolo e doces','Alianças','Transporte','Hospedagem','Lua de mel','Outro'];
+const PEDIDO=['A pedir','Pedido feito','Aceitou','Não pode'];
+const ETAPAS=['Definir o texto','Criar a arte','Aprovar a arte','Produzir','Entregar','Concluído'];
+const ARTE={padrinhos:'Convite dos padrinhos',geral:'Convite dos convidados'};
 const CONVITE=['A convidar','Convidado','Confirmado','Não vai'];
 /* [título, meses antes do casamento, é decisão dos dois] */
 const SUGESTOES=[
@@ -18,10 +21,10 @@ const SUGESTOES=[
 ['Escolher as músicas da cerimônia e da festa',2,1],['Fazer a prova de cabelo e maquiagem',2,0],['Cobrar as confirmações de presença',1,0],['Fazer a última prova das roupas',1,0],['Definir a ordem do dia com os fornecedores',1,1],['Passar o número final de convidados ao buffet',.5,0]];
 
 /* ---------- estado ---------- */
-const D={tarefas:[],fornecedores:[],convidados:[]};
+const D={tarefas:[],fornecedores:[],convidados:[],artes:[]};
 let cfg={},pode=false,aba='inicio',form=null;
 const F={tarefas:'Todas',fornecedores:'Todos',convidados:'Todos'};
-const TABS=['inicio','tarefas','fornecedores','convidados'];
+const TABS=['inicio','convidados','tarefas','fornecedores'];
 
 /* ---------- datas e dinheiro ---------- */
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -92,7 +95,7 @@ const chips=(id,ops)=>$(id).innerHTML=ops.map(([v,q])=>`<button data-filtro="${e
 function vInicio(){
   const k=valida(cfg.data)?dist(cfg.data):null;
   $('contagem').innerHTML=k===null?'<p class="mudo" style="margin:16px 0 10px">A data ainda não foi definida aqui.</p><button class="pri" data-cfg>Definir a data</button>':
-    `<div class="conta">${k>0?`<b>${k}</b><span>${k===1?'dia':'dias'} até o casamento</span>`:k===0?'<b>É hoje!</b>':'<b>Casados!</b>'}</div><p>${esc(longa(cfg.data))}${cfg.hora?`, às ${esc(cfg.hora)}${cfg.hora_certa?'':' (a confirmar)'}`:''}</p>${cfg.local?`<p>${esc(cfg.local)}</p>`:''}<button class="link" data-cfg>Editar data, horário e teto</button>`;
+    `<div class="conta">${k>0?`<b>${k}</b><span>${k===1?'dia':'dias'} até o casamento</span>`:k===0?'<b>É hoje!</b>':'<b>Casados!</b>'}</div><p>${esc(longa(cfg.data))}${cfg.hora?`, às ${esc(cfg.hora)}${cfg.hora_certa?'':' (a&nbsp;confirmar)'}`:''}</p>${cfg.local?`<p>${esc(cfg.local)}</p>`:''}<button class="link" data-cfg>Editar data, horário e teto</button>`;
   const faltam=[[!valida(cfg.data),'Definir a data. Os prazos sugeridos se ajustam a ela.','<button class="sec" data-cfg>Definir</button>'],[!n(cfg.teto),'Combinar o teto de gastos.','<button class="sec" data-cfg>Definir</button>'],
     [!D.tarefas.length,'Montar a lista de tarefas a partir de uma sugestão.','<button class="sec" data-sugerir>Montar</button>'],[!D.convidados.length,'Colar os primeiros nomes da lista de convidados.','<button class="sec" data-colar>Colar</button>']].filter(x=>x[0]);
   $('comeco').innerHTML=pode&&faltam.length?`<div class="painel"><h2>Comecem por aqui</h2><ul class="comeco">${faltam.map(x=>`<li><span>${x[1]}</span>${x[2]}</li>`).join('')}</ul></div>`:'';
@@ -102,6 +105,11 @@ function vInicio(){
   const c=contas();
   $('h-dinheiro').innerHTML=`<b>${rs(c.total)}</b><span class="mudo">contratados${c.teto?` de ${rs(c.teto)}`:''}, ${rs(c.pago)} já pagos</span>`;
   $('h-pagar').innerHTML=c.abertos.slice(0,4).map(({f,p})=>`<li class="it"><button class="corpo" data-abre="fornecedores/${esc(f.id)}"><span class="nome">${esc(f.nome||f.tipo)}</span><span class="meta">${vence(p)}</span></button><span class="val">${rs(p.valor)}</span></li>`).join('');
+  $('h-convites').innerHTML=Object.keys(ARTE).map(k=>{const a=D.artes.find(x=>x.id===k);if(!a)return'';const e=ETAPAS.indexOf(a.fase),q=D.convidados.filter(g=>k==='geral'||g.padrinho).length,fim=e===5;
+    const pz=valida(a.prazo)&&!fim?(dist(a.prazo)<0?`<span class="tarde">Era para ${curta(a.prazo)}</span>`:`<span>Entregar até ${curta(a.prazo)}</span>`):'';
+    return `<li class="it"><button class="corpo" data-abre="artes/${k}"><span class="nome">${ARTE[k]}</span><span class="passos" aria-hidden="true">${ETAPAS.slice(0,5).map((_,i)=>`<i class="${i<e?'foi':i===e?'agora':''}"></i>`).join('')}</span><span class="meta"><span class="${fim?'ok':'dec'}">${fim?'Concluído':'Agora: '+esc(a.fase.toLowerCase())}</span>${pz}<span>${q===1?'1 convite':q+' convites'}</span></span></button></li>`}).join('');
+  const P=D.convidados.filter(g=>g.padrinho),pq=x=>P.filter(g=>g.pedido===x).length;
+  $('h-padrinhos').innerHTML=P.length?`<b>${pq('Aceitou')} de ${P.length-pq('Não pode')}</b><span class="mudo">pedidos aceitos. ${pq('A pedir')} ainda a fazer.</span>`:'<b>0</b><span class="mudo">Marquem quem é padrinho ou madrinha na lista.</span>';
   const G=D.convidados,s=x=>soma(G.filter(g=>g.convite===x));
   $('h-gente').innerHTML=G.length?`<b>${s('Confirmado')} de ${soma(G)-s('Não vai')}</b><span class="mudo">confirmados. ${pess(s('A convidar'))} ainda sem convite.</span>`:'<b>0</b><span class="mudo">A lista ainda está vazia.</span>';
 }
@@ -132,11 +140,12 @@ function vFornecedores(){
 }
 function vConvidados(){
   const G=D.convidados,f=F.convidados,b=$('busca').value.trim().toLowerCase(),s=x=>soma(G.filter(g=>g.convite===x));
-  $('gente').innerHTML=`<div class="nums"><div><span class="mudo">Na lista</span><b>${soma(G)}</b></div><div><span class="mudo">Confirmados</span><b>${s('Confirmado')}</b></div><div><span class="mudo">Aguardando resposta</span><b>${s('Convidado')}</b></div><div><span class="mudo">Não vão</span><b>${s('Não vai')}</b></div></div>`;
-  chips('f-convidados',[['Todos'],...CONVITE.map(x=>[x]),['Lado da Cintia'],['Lado do Junior']]);
-  const v=G.filter(g=>(f==='Todos'||g.convite===f||(f==='Lado da Cintia'&&g.lado==='Cintia')||(f==='Lado do Junior'&&g.lado==='Junior'))&&(!b||(g.nome+' '+(g.obs||'')).toLowerCase().includes(b))).sort((a,c)=>String(a.nome).localeCompare(String(c.nome),'pt-BR'));
-  $('l-convidados').innerHTML=v.length?`<p class="mudo" style="margin-top:6px">${pess(soma(v))} em ${v.length===1?'1 convite':v.length+' convites'}</p><ul>${v.map(g=>`<li class="it"><button class="corpo" data-abre="convidados/${esc(g.id)}"><span class="nome">${esc(g.nome)}</span><span class="meta"><span class="${g.convite==='Confirmado'?'ok':''}">${esc(g.convite)}</span>${qtd(g)>1?`<span>${pess(qtd(g))}</span>`:''}<span>${g.lado==='Cintia'?'Lado da Cintia':g.lado==='Junior'?'Lado do Junior':'Dos dois'}</span>${g.obs?`<span>${esc(g.obs)}</span>`:''}</span></button></li>`).join('')}</ul>`:
-    G.length?vazio('lirio','Ninguém encontrado.'):vazio('lirio','Copiem os nomes do bloco de notas ou do WhatsApp, um por linha, e colem de uma vez.');
+  const P=G.filter(g=>g.padrinho),pq=x=>P.filter(g=>g.pedido===x).length,num=l=>`<div class="nums">${l.map(([a,b])=>`<div><span class="mudo">${a}</span><b>${b}</b></div>`).join('')}</div>`;
+  $('gente').innerHTML=f==='Padrinhos'?num([['Convites',P.length],['Aceitaram',pq('Aceitou')],['Aguardando',pq('Pedido feito')],['A pedir',pq('A pedir')]]):`<div class="nums"><div><span class="mudo">Na lista</span><b>${soma(G)}</b></div><div><span class="mudo">Confirmados</span><b>${s('Confirmado')}</b></div><div><span class="mudo">Aguardando resposta</span><b>${s('Convidado')}</b></div><div><span class="mudo">Não vão</span><b>${s('Não vai')}</b></div></div>`;
+  chips('f-convidados',[['Todos'],['Padrinhos',P.length],...CONVITE.map(x=>[x]),['Lado da Cintia'],['Lado do Junior']]);
+  const v=G.filter(g=>(f==='Todos'||(f==='Padrinhos'&&g.padrinho)||g.convite===f||(f==='Lado da Cintia'&&g.lado==='Cintia')||(f==='Lado do Junior'&&g.lado==='Junior'))&&(!b||(g.nome+' '+(g.obs||'')).toLowerCase().includes(b))).sort((a,c)=>String(a.nome).localeCompare(String(c.nome),'pt-BR'));
+  $('l-convidados').innerHTML=v.length?`<p class="mudo" style="margin-top:6px">${pess(soma(v))} em ${v.length===1?'1 convite':v.length+' convites'}</p><ul>${v.map(g=>`<li class="it"><button class="corpo" data-abre="convidados/${esc(g.id)}"><span class="nome">${esc(g.nome)}</span><span class="meta">${g.padrinho?`<span class="dec">Padrinhos: ${esc(g.pedido.toLowerCase())}</span>`:''}<span class="${g.convite==='Confirmado'?'ok':''}">${esc(g.convite)}</span>${qtd(g)>1?`<span>${pess(qtd(g))}</span>`:''}<span>${g.lado==='Cintia'?'Lado da Cintia':g.lado==='Junior'?'Lado do Junior':'Dos dois'}</span>${g.obs?`<span>${esc(g.obs)}</span>`:''}</span></button></li>`).join('')}</ul>`:
+    f==='Padrinhos'&&!b?vazio('lirio','Nenhum padrinho ou madrinha ainda. Colem os nomes ou marquem alguém que já está na lista.'):G.length?vazio('lirio','Ninguém encontrado.'):vazio('lirio','Copiem os nomes do bloco de notas ou do WhatsApp, um por linha, e colem de uma vez.');
 }
 const V={inicio:vInicio,tarefas:vTarefas,fornecedores:vFornecedores,convidados:vConvidados};
 let pend=0;
@@ -154,16 +163,17 @@ const pagLinha=(p={})=>`<div class="pag"><label>Valor<input name="p-valor" input
 const CAMPOS={
  tarefas:x=>`<label>Tarefa<input name="titulo" maxlength="200" value="${esc(x.titulo)}"></label><div class="dupla"><label>Quem cuida<select name="quem">${op(QUEM,x.quem||'Os dois')}</select></label><label>Prazo<input name="prazo" type="date" value="${esc(x.prazo)}"></label></div>${x.meses&&!x.prazo?`<p class="mudo">${valida(cfg.data)?`Prazo sugerido: ${curta(prazo(x).d)} (preencha só se quiser outro)`:'O prazo sugerido aparece quando a data do casamento for definida.'}</p>`:''}<label class="caixa"><input name="decisao" type="checkbox"${x.decisao?' checked':''}>Precisamos decidir juntos</label><label>Observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
  fornecedores:x=>`<label>Nome<input name="nome" maxlength="120" value="${esc(x.nome)}"></label><div class="dupla"><label>Tipo<select name="tipo">${op(TIPO,x.tipo||'Local')}</select></label><label>Situação<select name="fase">${op(FASE,x.fase||'Pesquisando')}</select></label><label>Valor total (R$)<input name="valor" inputmode="decimal" value="${esc(x.valorTxt??campo(x.valor))}"></label><label>Contato<input name="contato" maxlength="200" placeholder="Telefone ou Instagram" value="${esc(x.contato)}"></label></div><div><p style="font-size:15px;margin-bottom:6px">Pagamentos</p><div id="pags">${(x.pagamentos||[]).map(pagLinha).join('')}</div><button type="button" class="sec" data-mais>Adicionar pagamento</button></div><label>Observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
- convidados:x=>`<label>Nome<input name="nome" maxlength="160" placeholder="Pessoa, casal ou família" value="${esc(x.nome)}"></label><div class="dupla"><label>Quantas pessoas<input name="pessoas" type="number" min="1" max="50" value="${esc(x.pessoas??1)}"></label><label>Situação<select name="convite">${op(CONVITE,x.convite||'A convidar')}</select></label><label>De quem é<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><label>Telefone<input name="fone" type="tel" maxlength="40" value="${esc(x.fone)}"></label></div><label>Observações<textarea name="obs" maxlength="2000" placeholder="Restrição alimentar, mora longe, precisa de hospedagem">${esc(x.obs)}</textarea></label>`,
+ convidados:x=>`<label>Nome<input name="nome" maxlength="160" placeholder="Pessoa, casal ou família" value="${esc(x.nome)}"></label><div class="dupla"><label>Quantas pessoas<input name="pessoas" type="number" min="1" max="50" value="${esc(x.pessoas??1)}"></label><label>Convite<select name="convite">${op(CONVITE,x.convite||'A convidar')}</select></label><label class="caixa"><input name="padrinho" type="checkbox"${x.padrinho?' checked':''}>É padrinho ou madrinha</label><label class="so-padrinho">Pedido<select name="pedido">${op(PEDIDO,x.pedido||'A pedir')}</select></label><label>De quem é<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><label>Telefone<input name="fone" type="tel" maxlength="40" value="${esc(x.fone)}"></label></div><label>Observações<textarea name="obs" maxlength="2000" placeholder="Restrição alimentar, mora longe, precisa de hospedagem">${esc(x.obs)}</textarea></label>`,
  cfg:x=>`<div class="dupla"><label>Data do casamento<input name="data" type="date" value="${esc(x.data)}"></label><label>Horário<input name="hora" type="time" value="${esc(x.hora)}"></label></div><label class="caixa"><input name="hora_certa" type="checkbox"${x.hora_certa?' checked':''}>Horário confirmado</label><label>Local<input name="local" maxlength="160" value="${esc(x.local)}"></label><label>Teto de gastos (R$)<input name="teto" inputmode="decimal" value="${esc(x.tetoTxt??campo(x.teto))}"></label>`,
- colar:x=>`<label>Um nome por linha<textarea name="nomes" style="min-height:200px">${esc(x.nomes)}</textarea></label><label>De quem são<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><p class="mudo">Cada linha entra como 1 pessoa, ainda a convidar. Nomes que já estão na lista são ignorados.</p>`
+ artes:x=>`<label>Etapa atual<select name="fase">${op(ETAPAS,x.fase)}</select></label><label>Entregar até<input name="prazo" type="date" value="${esc(x.prazo)}"></label><label>Link da arte<input name="link" type="url" maxlength="500" placeholder="https://" value="${esc(x.link)}"></label>${/^https:\/\//.test(x.link||'')?`<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir a arte</a>`:''}<label>Texto e observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
+ colar:x=>`<label>Um nome por linha<textarea name="nomes" style="min-height:200px">${esc(x.nomes)}</textarea></label><label>De quem são<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><label class="caixa"><input name="padrinho" type="checkbox"${x.padrinho?' checked':''}>São padrinhos e madrinhas</label><p class="mudo">Cada linha entra como 1 pessoa, ainda a convidar. Nomes que já estão na lista são ignorados.</p>`
 };
 const TIT={tarefas:'tarefa',fornecedores:'fornecedor',convidados:'convidado'};
 function abre(tipo,id,rasc){
   const x=rasc||(tipo==='cfg'?cfg:id?D[tipo].find(i=>i.id===id):{});if(!x)return;
   form={tipo,id,antes:null};
-  const t=tipo==='cfg'?'O casamento':tipo==='colar'?'Colar vários nomes':(id?'Editar ':'Novo ').replace('Novo ',tipo==='tarefas'?'Nova ':'Novo ')+TIT[tipo];
-  $('form').innerHTML=`<h2 id="dlg-t">${t}</h2>${CAMPOS[tipo](x)}<p id="erro" role="alert"></p><div class="acoes">${id?'<button type="button" class="link apagar" data-apagar>Apagar</button>':''}<button type="button" class="sec" data-fecha>Cancelar</button><button class="pri">Salvar</button></div>`;
+  const t=tipo==='cfg'?'O casamento':tipo==='artes'?ARTE[id]:tipo==='colar'?'Colar vários nomes':(id?'Editar ':'Novo ').replace('Novo ',tipo==='tarefas'?'Nova ':'Novo ')+TIT[tipo];
+  $('form').innerHTML=`<h2 id="dlg-t">${t}</h2>${CAMPOS[tipo](x)}<p id="erro" role="alert"></p><div class="acoes">${id&&tipo!=='artes'?'<button type="button" class="link apagar" data-apagar>Apagar</button>':''}<button type="button" class="sec" data-fecha>Cancelar</button><button class="pri">Salvar</button></div>`;
   const orig=tipo==='cfg'?cfg:id?D[tipo].find(i=>i.id===id):null;form.antes=orig?JSON.parse(JSON.stringify(orig)):null;
   if(!$('dlg').open)$('dlg').showModal();
 }
@@ -175,6 +185,7 @@ async function salva(){
   const{tipo,id,antes}=form,o=cru(),erro=m=>{$('erro').textContent=m};erro('');
   if(tipo==='tarefas'&&!o.titulo)return erro('Escreva a tarefa.');
   if(tipo==='convidados'){if(!o.nome)return erro('Escreva o nome.');o.pessoas=Math.min(50,Math.max(1,Math.round(+o.pessoas)||1))}
+  if(tipo==='artes'&&o.link&&!/^https:\/\//.test(o.link))return erro('O link precisa começar com https://');
   if(tipo==='cfg'){o.teto=lerValor(o.teto);if(o.teto===null)return erro('Confira o teto. Exemplo: 12.500,00')}
   if(tipo==='fornecedores'){if(!o.nome)return erro('Escreva o nome do fornecedor.');o.valor=lerValor(o.valor);if(o.valor===null)return erro('Confira o valor total. Exemplo: 12.500,00');
     o.pagamentos=o.pagamentos.map(p=>({valor:lerValor(p.txt),vence:p.vence,pago:p.pago}));if(o.pagamentos.some(p=>p.valor===null))return erro('Confira o valor dos pagamentos.');
@@ -185,7 +196,7 @@ async function salva(){
     const ja=new Set(D.convidados.map(g=>String(g.nome).toLowerCase())),nv=[];
     o.nomes.split('\n').map(l=>l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,'').trim().slice(0,160)).forEach(l=>{if(l&&!ja.has(l.toLowerCase())){ja.add(l.toLowerCase());nv.push(l)}});
     if(!nv.length){bt.disabled=false;return erro('Nenhum nome novo para adicionar.')}
-    let k=0;for(const nome of nv){bt.textContent=`Salvando ${k+1} de ${nv.length}`;if(!await gravar('convidados',novoId(),'insert',{nome,pessoas:1,convite:'A convidar',lado:o.lado,fone:'',obs:''})){ok=false;break}k++}
+    let k=0;for(const nome of nv){bt.textContent=`Salvando ${k+1} de ${nv.length}`;if(!await gravar('convidados',novoId(),'insert',{nome,pessoas:1,convite:'A convidar',lado:o.lado,padrinho:o.padrinho,pedido:'A pedir',fone:'',obs:''})){ok=false;break}k++}
     if(ok)toast(k===1?'1 convite adicionado.':k+' convites adicionados.');else if(k)erro(`${k} de ${nv.length} foram salvos. Salve de novo para completar.`);
   }else if(tipo==='cfg'){ok=await gravar('config','casamento','update',o)}
   else if(id){const m={};for(const k in o)if(JSON.stringify(o[k])!==JSON.stringify(antes?.[k]))m[k]=o[k];if(Object.keys(m).length)ok=await gravar(tipo,id,'update',m)}
@@ -204,9 +215,10 @@ document.addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.tab){if(location.hash.slice(1)!==d.tab)location.hash=d.tab;vai(d.tab)}
   else if(d.abre){const[c,i]=d.abre.split('/');abre(c,i)}
-  else if(d.novo)abre(d.novo);
+  else if(d.novo)abre(d.novo,null,d.novo==='convidados'&&F.convidados==='Padrinhos'?{padrinho:true}:undefined);
+  else if('padrinhos'in d){F.convidados='Padrinhos';location.hash='convidados';vai('convidados')}
   else if('cfg'in d)abre('cfg');
-  else if('colar'in d||b.id==='colar')abre('colar');
+  else if('colar'in d||b.id==='colar')abre('colar',null,{padrinho:aba==='convidados'&&F.convidados==='Padrinhos'});
   else if('sugerir'in d||b.id==='sugerir'){b.disabled=true;await sugere();b.disabled=false}
   else if(d.feita){const t=D.tarefas.find(x=>x.id===d.feita);if(t){const m={feita:!t.feita,feita_em:t.feita?null:new Date().toISOString()};Object.assign(t,m);pinta();gravar('tarefas',t.id,'update',m)}}
   else if(d.filtro){F[aba]=d.filtro;pinta()}
