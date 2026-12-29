@@ -83,7 +83,7 @@ form:not(:has([name=padrinho]:checked)) .so-padrinho{visibility:hidden}
  dialog{margin:auto;border-radius:22px}dialog form::before{display:none}#toast{bottom:28px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:899px){.az-financeiro b{font-size:clamp(19px,5.6vw,24px)!important;white-space:nowrap}}
+@media(max-width:899px){.az-financeiro b{font-size:clamp(16px,5.1vw,23px)!important;white-space:nowrap}}
 .convite h2{margin-bottom:8px}
 .nums span{font-size:clamp(12px,3.3vw,13px)}
 .primeiro{margin-top:0;min-height:50px}#planilha h2{margin:20px 0 6px}
@@ -98,7 +98,20 @@ tbody th button{text-align:left;font-weight:600;color:var(--rio);padding:0;min-h
 .etq-bt{padding:0;flex:none;max-width:112px}.etq{font-size:13px;font-weight:600;line-height:1.25;border-radius:10px;padding:5px 9px;display:inline-block;text-align:center;border:1px dashed #a2988a;color:var(--terra)}
 .etq.e1{background:var(--barro);color:#fff;border:0}.etq.e2{background:var(--bronze);color:#fff;border:0}.etq.e3{background:var(--rio);color:#fff;border:0}
 .opcoes button.etq{font-size:17px;min-height:58px;justify-content:center}.opcoes .etq[aria-pressed=true]{outline:3px solid var(--grafite);outline-offset:2px}.opcoes [data-pula],.opcoes [data-poe=""]{justify-content:center}
-.desc{display:block;font-size:14px;color:var(--terra);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;font-size:14px;color:var(--terra);overflow:hidden}
 .orcs{background:var(--marfim);border-radius:18px;padding:14px 12px;display:grid;gap:10px}.orcs h3{margin:0;font-size:17px;font-weight:650}.novo-orc{display:grid;gap:10px}#o-erro{color:var(--barro);font-weight:600}#o-ok{color:var(--rio);font-weight:600;font-size:15px}#o-erro:empty,#o-ok:empty{display:none}
 .conclui{display:grid;gap:8px;margin-top:10px;font-size:15px}
 .mais summary{list-style:none;cursor:pointer;background:var(--linho);border-radius:14px;min-height:46px;display:grid;place-items:center}.mais summary::-webkit-details-marker{display:none}.mais>div{display:grid;gap:14px;margin-top:14px}
+/* proporções: nada passa da largura da tela, no Safari do iPhone também */
+html{overflow-x:hidden;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}html:has(dialog[open]),html:has(#menu.aberto){overflow:hidden}
+body{overflow-wrap:anywhere}img{max-width:100%}button{overflow-wrap:break-word}.corpo,.corpo *,.opcoes button{overflow-wrap:anywhere}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;height:48px;text-align:left}
+input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.4em}input::-webkit-datetime-edit{padding:0}
+select{text-overflow:ellipsis}textarea{display:block;max-width:100%}.dupla,.pag{align-items:end}
+dialog{overflow-x:hidden}dialog form,dialog form>*,.orcs>*,.novo-orc>*,.mais>div>*{max-width:100%}
+dialog form,.orcs,.novo-orc,.mais>div,.conclui,.opcoes,label{grid-template-columns:minmax(0,1fr)}
+.filtros,.folha{overscroll-behavior-x:contain}.nums.dois b{font-size:clamp(16px,4.9vw,21px)}
+#barra [data-tab]{font-size:clamp(10.5px,3.1vw,12px);white-space:nowrap}
+dialog #toast{inset:calc(10px + env(safe-area-inset-top)) 14px auto}
+select{-webkit-appearance:none;appearance:none;padding-right:34px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8' fill='none' stroke='%235f564c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 12px center/12px;white-space:nowrap;overflow:hidden}
+.azulejos span{overflow-wrap:normal;font-size:clamp(14px,4.3vw,16px)}
