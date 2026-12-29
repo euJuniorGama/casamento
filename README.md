@@ -2,7 +2,7 @@
 
 App para organizar o casamento a dois (PWA, sem build): `docs/` é o site inteiro. Banco e login no Supabase (projeto `casamento`).
 
-- `docs/app.js`: tarefas, fornecedores com pagamentos, convidados e acesso.
+- `docs/app.js`: painel, convidados, padrinhos, andamento dos convites, tarefas, fornecedores e acesso.
 - `supabase/`: migração do banco e função `cadastro` (cria acesso ou troca senha com código de uso único).
 - Só quem está na tabela `membros` lê ou grava. Mudanças de um aparelho aparecem no outro ao vivo.
 

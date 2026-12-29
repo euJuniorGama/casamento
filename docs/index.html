@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://afxnvwdyvksjpyubrxio.supabase.co wss://afxnvwdyvksjpyubrxio.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
 <title>Cintia & Junior</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#f7f6f2">
+<meta name="theme-color" content="#3d3630">
 <meta name="apple-mobile-web-app-title" content="Casamento">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icones/icone-192.png">
@@ -14,67 +14,80 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-inicio" viewBox="0 0 24 24"><path d="M4 11.500 12 4l8 7.500M6 10v10h12V10"/></symbol><symbol id="i-convidados" viewBox="0 0 24 24"><path d="M9 11.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.8 3.500 2.700 3.500 5.500"/></symbol><symbol id="i-padrinhos" viewBox="0 0 24 24"><path d="M12 20s-7.500-4.600-7.500-10A4.200 4.200 0 0 1 12 7.400 4.200 4.200 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/></symbol><symbol id="i-convites" viewBox="0 0 24 24"><path d="M3.500 6h17v12.500h-17zM4 6.500l8 6.500 8-6.500"/></symbol><symbol id="i-tarefas" viewBox="0 0 24 24"><path d="m4 6 1.500 1.500L8 5M4 13l1.500 1.500L8 12M4 20l1.500 1.500L8 19M12 6.500h8M12 13.500h8M12 20.500h8"/></symbol><symbol id="i-fornecedores" viewBox="0 0 24 24"><path d="M3.500 7h17v12h-17zM3.500 11h17M7 15.500h4"/></symbol><symbol id="i-casamento" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10.500h16M8 3.500V8M16 3.500V8"/></symbol><symbol id="i-acesso" viewBox="0 0 24 24"><path d="M8 15.500a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 11.500h9M18 11.500v3.500"/></symbol><symbol id="i-instalar" viewBox="0 0 24 24"><path d="M7 3h10v18H7zM12 7.500v6M9.500 11l2.500 2.500 2.500-2.500"/></symbol><symbol id="i-sair" viewBox="0 0 24 24"><path d="M14 4H5v16h9M10 12h11M17.500 8.500 21 12l-3.500 3.500"/></symbol><symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-colar" viewBox="0 0 24 24"><path d="M8 5h8v3H8zM8 6H5v15h14V6h-3M9 13h6M9 17h4"/></symbol><symbol id="i-seta" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol></svg>
+<div id="abertura" role="img" aria-label="Abrindo o app"><img src="img/monograma.png" alt=""></div>
 <div id="entrar" hidden></div>
 <div id="app" hidden>
-<div id="topo">
-  <img src="img/monograma.png" alt="Monograma C e J">
-  <nav aria-label="Seções">
-    <button data-tab="inicio"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5M6 10v10h12V10"/></svg>Início</button>
-    <button data-tab="convidados"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.8 3.500 2.700 3.500 5.500"/></svg>Convidados</button>
-    <button data-tab="tarefas"><svg viewBox="0 0 24 24"><path d="m4 6 1.5 1.5L8 5M4 13l1.500 1.500L8 12M4 20l1.500 1.500L8 19M12 6.500h8M12 13.500h8M12 20.500h8"/></svg>Tarefas</button>
-    <button data-tab="fornecedores"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg>Fornecedores</button>
-  </nav>
-</div>
-<div id="aviso" role="status" hidden></div>
-
-<main>
-<section id="inicio">
-  <div class="capa">
-    <img src="img/simbolo.png" alt="Símbolo do casamento: oxé, abebé, cachoeira, pedra e lírio d'água em traço contínuo">
-    <div>
-      <h1>Cintia & Junior</h1>
-      <p class="cursiva frase">o encontro da pedra e das águas</p>
-      <div id="contagem"></div>
+  <header id="topo">
+    <button id="abre-menu" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <h1 id="titulo"></h1>
+    <button data-tab="inicio" aria-label="Ir para o início"><img src="img/monograma.png" alt=""></button>
+  </header>
+  <div id="veu" hidden></div>
+  <aside id="menu" aria-label="Menu">
+    <div class="marca-menu"><img src="img/simbolo.png" alt=""><p class="cursiva">Cintia & Junior</p></div>
+    <nav aria-label="Seções">
+      <button data-tab="inicio"><svg class="ic" aria-hidden="true"><use href="#i-inicio"/></svg><span>Início</span><em data-n="inicio"></em></button>
+      <button data-tab="convidados"><svg class="ic" aria-hidden="true"><use href="#i-convidados"/></svg><span>Convidados</span><em data-n="convidados"></em></button>
+      <button data-tab="padrinhos"><svg class="ic" aria-hidden="true"><use href="#i-padrinhos"/></svg><span>Padrinhos</span><em data-n="padrinhos"></em></button>
+      <button data-tab="convites"><svg class="ic" aria-hidden="true"><use href="#i-convites"/></svg><span>Convites</span><em data-n="convites"></em></button>
+      <button data-tab="tarefas"><svg class="ic" aria-hidden="true"><use href="#i-tarefas"/></svg><span>Tarefas</span><em data-n="tarefas"></em></button>
+      <button data-tab="fornecedores"><svg class="ic" aria-hidden="true"><use href="#i-fornecedores"/></svg><span>Fornecedores</span><em data-n="fornecedores"></em></button>
+    </nav>
+    <div class="menu-fim">
+      <button data-cfg><svg class="ic" aria-hidden="true"><use href="#i-casamento"/></svg><span>Data, horário e teto</span></button>
+      <button id="convidar"><svg class="ic" aria-hidden="true"><use href="#i-acesso"/></svg><span>Acesso e senhas</span></button>
+      <button id="instalar"><svg class="ic" aria-hidden="true"><use href="#i-instalar"/></svg><span>Instalar no celular</span></button>
+      <button id="sair"><svg class="ic" aria-hidden="true"><use href="#i-sair"/></svg><span>Sair</span></button>
+      <p id="eu"></p>
     </div>
+  </aside>
+  <main>
+    <div id="aviso" role="status" hidden></div>
+    <section id="inicio">
+      <div class="capa"><img src="img/simbolo.png" alt="Oxé, abebé, cachoeira, pedra e lírio d'água em traço contínuo"><div id="contagem"></div></div>
+      <div id="comeco"></div>
+      <div class="azulejos" id="h-azulejos"></div>
+      <div class="blocos">
+        <div><header><h2>Próximos passos</h2><button class="link" data-tab="tarefas">Ver todos</button></header><ul class="cartao" id="h-passos"></ul></div>
+        <div><header><h2>Decidir juntos</h2></header><ul class="cartao" id="h-decidir"></ul></div>
+        <div id="b-pagar"><header><h2>Próximos pagamentos</h2></header><ul class="cartao" id="h-pagar"></ul></div>
+      </div>
+    </section>
+    <section id="convidados" hidden>
+      <div class="cartao nums" id="gente"></div>
+      <input id="busca" type="search" placeholder="Buscar por nome ou observação" aria-label="Buscar convidado">
+      <div class="filtros" id="f-convidados"></div>
+      <div id="l-convidados"></div>
+    </section>
+    <section id="padrinhos" hidden>
+      <div class="cartao nums" id="n-padrinhos"></div>
+      <div class="filtros" id="f-padrinhos"></div>
+      <div id="l-padrinhos"></div>
+    </section>
+    <section id="convites" hidden><div class="blocos" id="l-convites"></div></section>
+    <section id="tarefas" hidden>
+      <form class="rapido" id="rapido"><input id="r-tarefa" placeholder="O que precisa ser feito?" aria-label="Nova tarefa" maxlength="200" autocomplete="off"><button class="pri">Adicionar</button></form>
+      <div class="filtros" id="f-tarefas"></div>
+      <div id="l-tarefas"></div>
+      <button class="sec largo" id="sugerir">Adicionar lista sugerida</button>
+    </section>
+    <section id="fornecedores" hidden>
+      <div class="cartao" id="resumo"></div>
+      <div class="filtros" id="f-fornecedores"></div>
+      <div id="l-fornecedores"></div>
+    </section>
+  </main>
+  <div id="barra">
+    <button data-tab="inicio"><svg class="ic" aria-hidden="true"><use href="#i-inicio"/></svg>Início</button>
+    <button data-tab="convidados"><svg class="ic" aria-hidden="true"><use href="#i-convidados"/></svg>Convidados</button>
+    <button id="mais" aria-label="Adicionar"><svg class="ic" aria-hidden="true"><use href="#i-mais"/></svg></button>
+    <button data-tab="tarefas"><svg class="ic" aria-hidden="true"><use href="#i-tarefas"/></svg>Tarefas</button>
+    <button data-tab="padrinhos"><svg class="ic" aria-hidden="true"><use href="#i-padrinhos"/></svg>Padrinhos</button>
   </div>
-  <div id="comeco"></div>
-  <div class="blocos">
-    <div class="bloco"><header><h2>Convidados</h2><button class="link" data-tab="convidados">Ver lista</button></header><div id="h-gente" class="dado"></div><header style="margin-top:20px"><h2>Padrinhos</h2><button class="link" data-padrinhos>Ver padrinhos</button></header><div id="h-padrinhos" class="dado"></div></div>
-    <div class="bloco"><header><h2>Convites</h2></header><ul id="h-convites"></ul></div>
-    <div class="bloco"><header><h2>Próximos passos</h2><button class="link" data-tab="tarefas">Ver tarefas</button></header><ul id="h-passos"></ul></div>
-    <div class="bloco"><header><h2>Decidir juntos</h2></header><ul id="h-decidir"></ul></div>
-    <div class="bloco"><header><h2>Dinheiro</h2><button class="link" data-tab="fornecedores">Ver fornecedores</button></header><div id="h-dinheiro" class="dado"></div><ul id="h-pagar"></ul></div>
-  </div>
-  <div class="rodape"><span class="mudo" id="eu"></span><button class="link" id="convidar">Dar acesso ou nova senha</button><button class="link" id="sair">Sair</button></div>
-</section>
-
-<section id="tarefas" hidden>
-  <div class="cab"><h1>Tarefas</h1><button class="sec" id="sugerir">Adicionar lista sugerida</button></div>
-  <form class="rapido" id="rapido"><input id="r-tarefa" placeholder="O que precisa ser feito?" aria-label="Nova tarefa" maxlength="200" autocomplete="off"><button class="pri">Adicionar</button></form>
-  <div class="filtros" id="f-tarefas"></div>
-  <div id="l-tarefas"></div>
-</section>
-
-<section id="fornecedores" hidden>
-  <div class="cab"><h1>Fornecedores</h1><button class="pri" data-novo="fornecedores">Novo fornecedor</button></div>
-  <div class="painel" id="resumo"></div>
-  <div class="filtros" id="f-fornecedores"></div>
-  <div id="l-fornecedores"></div>
-</section>
-
-<section id="convidados" hidden>
-  <div class="cab"><h1>Convidados</h1><div class="acoes"><button class="sec" id="colar">Colar vários nomes</button><button class="pri" data-novo="convidados">Novo convidado</button></div></div>
-  <div class="painel" id="gente"></div>
-  <input id="busca" type="search" placeholder="Buscar por nome ou observação" aria-label="Buscar convidado">
-  <div class="filtros" id="f-convidados" style="margin-top:10px"></div>
-  <div id="l-convidados"></div>
-</section>
-</main>
 </div>
-
 <dialog id="dlg" aria-labelledby="dlg-t"><form id="form" novalidate></form></dialog>
 <div id="toast" role="status" hidden></div>
-
 <script src="vendor/supabase.js"></script>
 <script type="module" src="app.js"></script>
 </body>
