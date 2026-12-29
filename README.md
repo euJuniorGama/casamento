@@ -2,7 +2,7 @@
 
 App para organizar o casamento a dois (PWA, sem build): `docs/` é o site inteiro. Banco e login no Supabase (projeto `casamento`).
 
-- `docs/app.js`: painel, convidados, padrinhos, andamento dos convites, tarefas, orçamentos, financeiro e acesso. Orçamento aprovado é o registro de `fornecedores` com fase `Contratado`; o financeiro só lê esses.
+- `docs/app.js`: painel, convidados, padrinhos, andamento dos convites, tarefas, orçamentos, financeiro e acesso. Orçamento aprovado é o registro de `fornecedores` com fase `Contratado`; o financeiro só lê esses. O orçamento também aparece dentro da tarefa de contratar: vale a coluna `tarefa` (onde foi lançado) ou, vazia, o tipo deduzido do título da tarefa.
 - `supabase/`: migração do banco e função `cadastro` (cria acesso ou troca senha com código de uso único).
 - Só quem está na tabela `membros` lê ou grava. Mudanças de um aparelho aparecem no outro ao vivo.
 

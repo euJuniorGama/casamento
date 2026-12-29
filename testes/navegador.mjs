@@ -16,7 +16,7 @@ const url = `http://localhost:${srv.address().port}/`;
 
 const falso = () => {
   const T = window.T = { membros: [{ user_id: 'u1', nome: 'Junior' }], config: [{ id: 'casamento', data: null, local: '', teto: 0, hora: '', hora_certa: false }], tarefas: [], fornecedores: [], convidados: [], artes: ['padrinhos', 'geral'].map((id) => ({ id, fase: 'Definir o texto', prazo: null, link: '', obs: '' })) };
-  const padrao = { tarefas: { prazo: null, meses: null, decisao: false, obs: '', feita: false, feita_em: null }, fornecedores: {}, convidados: { padrinho: false, pedido: 'A pedir', etiqueta: '', na_final: false } };
+  const padrao = { tarefas: { prazo: null, meses: null, decisao: false, obs: '', feita: false, feita_em: null }, fornecedores: { tarefa: '' }, convidados: { padrinho: false, pedido: 'A pedir', etiqueta: '', na_final: false } };
   window.falha = false; let sessao = null; const ouve = [];
   window.remoto = (t) => ouve.filter((o) => o[0] === t).forEach((o) => o[1]());
   const from = (t) => { let op = 'sel', d, f = null; const b = {
@@ -37,7 +37,7 @@ const nav = await chromium.launch({ executablePath: process.env.CHROME || undefi
 const erros = [];
 async function abrir(viewport) {
   const c = await nav.newContext({ viewport, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', serviceWorkers: 'block', deviceScaleFactor: 1 });
-  const p = await c.newPage(); p.on('pageerror', (e) => erros.push(e.message)); p.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
+  const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', (e) => erros.push(e.message)); p.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
   await p.route('**/vendor/supabase.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `(${falso})()` }));
   await p.goto(url); return p;
 }
@@ -64,11 +64,11 @@ assert.equal(await p.locator('#sugerir').isVisible(), false);
 await p.fill('#r-tarefa', '<img src=x onerror=alert(1)>'); await p.press('#r-tarefa', 'Enter'); await p.waitForFunction(() => T.tarefas.length === 27);
 assert.equal(await p.locator('#l-tarefas img').count(), 0);
 await p.locator('[data-feita=sug-0]').click(); await p.waitForFunction(() => T.tarefas.find((t) => t.id === 'sug-0').feita); await p.waitForSelector('text=Concluídas');
-await p.locator('#l-tarefas [data-abre="tarefas/sug-6"]').click(); await foto('03-dlg-tarefa'); await p.fill('[name=prazo]', await em(3)); await p.selectOption('[name=quem]', 'Cintia'); await p.click('dialog .pri');
+await p.locator('#l-tarefas [data-abre="tarefas/sug-6"]').click(); await foto('03-dlg-tarefa'); await p.fill('[name=prazo]', await em(3)); await p.selectOption('[name=quem]', 'Cintia'); await p.click('dialog .acoes .pri');
 await p.waitForFunction(() => T.tarefas.find((t) => t.id === 'sug-6').quem === 'Cintia'); await foto('04-tarefas'); await larga(p);
 
 // fornecedor com pagamentos
-await p.click('#abre-menu'); await p.waitForTimeout(300); await foto('14-dlg-menu'); await p.click('#menu [data-tab=orcamentos]'); assert.equal(await p.evaluate(() => document.querySelector('#menu').inert), true); await p.click('#mais'); await p.waitForTimeout(300); await foto('15-dlg-mais'); await p.click('dialog [data-novo=fornecedores]'); await p.fill('[name=nome]', 'Fornecedor de teste'); await p.selectOption('[name=fase]', 'Contratado'); await p.fill('[name=valor]', '12.500,50');
+await p.click('#abre-menu'); await p.waitForTimeout(300); await foto('14-dlg-menu'); await p.click('#menu [data-tab=orcamentos]'); assert.equal(await p.evaluate(() => document.querySelector('#menu').inert), true); await p.click('#mais'); await p.waitForTimeout(300); await foto('15-dlg-mais'); await p.click('dialog [data-novo=fornecedores]'); await p.fill('[name=nome]', 'Fornecedor de teste'); await p.click('dialog summary'); await p.selectOption('[name=fase]', 'Contratado'); await p.fill('[name=valor]', '12.500,50');
 await p.click('[data-mais]'); await p.fill('[name=p-valor]', '20000'); await p.check('[name=p-pago]'); await p.click('dialog .pri'); assert.match(await txt('#erro'), /somam/);
 await p.fill('[name=p-valor]', '2.500,50'); await p.click('[data-mais]'); await p.locator('[name=p-valor]').nth(1).fill('10000'); await p.locator('[name=p-vence]').nth(1).fill(await em(10)); await foto('05-dlg-fornecedor'); await p.click('dialog .pri');
 await p.waitForSelector('#l-orcamentos li');
@@ -86,6 +86,40 @@ const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#baixar')])
 await p.click('[data-paga]'); await p.waitForFunction(() => T.fornecedores.some((x) => (x.pagamentos || []).filter((y) => y.pago).length === 2)); await p.click('text=Desfazer'); await p.waitForFunction(() => !T.fornecedores.some((x) => (x.pagamentos || []).filter((y) => y.pago).length === 2)); await p.waitForTimeout(60);
 await p.evaluate(() => { T.fornecedores = T.fornecedores.filter((x) => x.tipo !== 'Buffet'); remoto('fornecedores'); }); await p.waitForFunction(() => !document.querySelector('#planilha').innerText.includes('Buffet'));
 const r = await txt('#resumo'); assert.match(r, /12\.500,50/); assert.match(r, /2\.500,50/); assert.match(r, /10\.000/); assert.match(r, /27\.499,50/); await foto('06-fornecedores'); await larga(p);
+
+// orçamento dentro da tarefa: um registro só, visto nos dois lugares
+const forn = (nome) => p.evaluate((n) => T.fornecedores.find((x) => x.nome === n), nome);
+const lanca = async (nome, valor, det, tipo) => { await p.fill('#o-nome', nome); await p.fill('#o-valor', valor); if (tipo) await p.selectOption('#o-tipo', tipo); if (det) { await p.click('[data-det]'); await p.fill('#o-obs', det); } };
+const entrou = (nome) => p.waitForFunction((n) => document.querySelector('#orc-lista')?.innerText.includes(n), nome);
+const dlgFechado = () => p.waitForFunction(() => !document.querySelector('#dlg').open);
+await p.click('#barra [data-tab=tarefas]'); const linha = (id) => p.locator(`#l-tarefas [data-abre="tarefas/${id}"]`);
+assert.match(await linha('sug-6').innerText(), /Inserir orçamentos/); assert.doesNotMatch(await linha('sug-25').innerText(), /orçamento/);
+await linha('sug-6').click(); await p.waitForTimeout(300); await foto('23-dlg-tarefa-vazia'); await p.fill('[name=obs]', 'rascunho da tarefa');
+await p.click('[data-lanca]'); assert.match(await txt('#o-erro'), /nome do fornecedor/); await lanca('Buffet X Teste', '9 mil'); await p.click('[data-lanca]'); assert.match(await txt('#o-erro'), /Confira o valor/);
+await p.evaluate(() => { falha = true; }); await p.fill('#o-valor', '9.000'); await p.click('[data-lanca]'); await p.waitForSelector('dialog #toast:not([hidden])'); assert.equal(await p.inputValue('#o-nome'), 'Buffet X Teste'); await p.evaluate(() => { falha = false; });
+await lanca('Buffet X Teste', '9.000', 'Jantar para 80 pessoas, com garçons'); await p.waitForTimeout(100); await foto('24-dlg-tarefa-detalhes'); await p.click('[data-lanca]'); await entrou('Buffet X Teste');
+let x = await forn('Buffet X Teste'); assert.deepEqual([x.tarefa, x.tipo, x.valor, x.obs, x.fase], ['sug-6', 'Buffet', 9000, 'Jantar para 80 pessoas, com garçons', 'Orçamento recebido']);
+await lanca('Buffet Y Teste', '8.000'); await p.press('#o-valor', 'Enter'); await entrou('Buffet Y Teste'); assert.equal(await p.evaluate(() => T.fornecedores.filter((x) => x.tarefa).length), 2);
+await lanca('Bebidas Z Teste', '3.000', null, 'Bebidas');
+await p.waitForTimeout(100); await foto('25-dlg-tarefa-orcamentos'); assert.equal(await p.evaluate(() => { const d = document.querySelector('#dlg'); return d.scrollWidth > d.clientWidth; }), false);
+// abrir um orçamento e voltar mantém o que estava digitado
+await p.locator('#orc-lista [data-abre]', { hasText: 'Buffet X' }).click(); assert.equal(await p.inputValue('[name=obs]'), 'Jantar para 80 pessoas, com garçons'); assert.equal(await p.inputValue('[name=tarefa]'), 'sug-6'); await p.fill('[name=contato]', '@buffetx'); await foto('26-dlg-orcamento'); await p.click('dialog .acoes .pri');
+await p.waitForSelector('#o-nome'); assert.equal(await p.inputValue('#o-nome'), 'Bebidas Z Teste'); assert.equal(await p.inputValue('#o-tipo'), 'Bebidas'); assert.equal(await p.inputValue('[name=obs]'), 'rascunho da tarefa'); assert.equal((await forn('Buffet X Teste')).contato, '@buffetx');
+// salvar a tarefa leva junto o orçamento digitado
+await p.click('dialog .acoes .pri'); await dlgFechado(); assert.equal((await forn('Bebidas Z Teste')).tipo, 'Bebidas'); assert.equal(await p.evaluate(() => T.tarefas.find((t) => t.id === 'sug-6').obs), 'rascunho da tarefa'); await p.waitForTimeout(100); assert.match(await linha('sug-6').innerText(), /3 orçamentos/); await foto('27-tarefas-orcamentos'); await larga(p);
+// aprovar dentro da tarefa pergunta pelos rivais, volta, e sugere concluir só com tudo aprovado
+await linha('sug-6').click(); await p.locator('#orc-lista .orc', { hasText: 'Buffet Y' }).locator('[data-aprova]').click(); await p.waitForSelector('#recusa-resto'); await p.click('#recusa-resto'); await p.waitForSelector('#orc-lista'); assert.equal((await forn('Buffet X Teste')).fase, 'Descartado'); assert.equal(await p.locator('[data-conclui]').count(), 0); await p.click('[data-fecha]'); await dlgFechado();
+await p.evaluate(() => { location.hash = 'orcamentos'; }); await p.waitForSelector('#l-orcamentos >> text=Jantar para 80'); await foto('28-orcamentos'); await larga(p);
+await bt('aprova', 'Bebidas Z').last().click(); await p.waitForSelector('dialog [data-conclui]'); assert.equal(await p.evaluate(() => T.tarefas.find((t) => t.id === 'sug-6').feita), false); await p.click('dialog [data-conclui]'); await dlgFechado(); assert.equal(await p.evaluate(() => T.tarefas.find((t) => t.id === 'sug-6').feita), true); await p.click('text=Desfazer'); await p.waitForFunction(() => !T.tarefas.find((t) => t.id === 'sug-6').feita); await p.waitForTimeout(60);
+// lançado na aba aparece na tarefa; mudar o tipo desliga da tarefa antiga
+await orc('Banda Teste', 'Música', '4.000'); await p.click('#barra [data-tab=tarefas]'); await linha('sug-8').click(); assert.match(await txt('#orc-lista'), /Banda Teste/); assert.equal(await p.locator('#o-tipo').count(), 0); await p.click('[data-fecha]'); await dlgFechado();
+await linha('sug-6').click(); await p.locator('#orc-lista [data-abre]', { hasText: 'Buffet X' }).click(); await p.selectOption('[name=tipo]', 'Local'); await p.click('dialog .acoes .pri'); await p.waitForSelector('#orc-lista'); assert.doesNotMatch(await txt('#orc-lista'), /Buffet X/); assert.equal((await forn('Buffet X Teste')).tarefa, ''); await p.click('[data-fecha]'); await dlgFechado();
+// roupas: cada tarefa com os seus, sem disputa entre elas
+await linha('sug-10').click(); await lanca('Vestido Teste', '5.000'); await p.click('[data-lanca]'); await entrou('Vestido Teste'); await p.click('[data-fecha]'); await dlgFechado(); await linha('sug-13').click(); assert.doesNotMatch(await txt('#orc-lista'), /Vestido/); await p.click('[data-fecha]'); await dlgFechado();
+// tarefa nova de contratar, e tarefa comum que ganha orçamento
+await p.fill('#r-tarefa', 'Contratar cerimonialista'); await p.press('#r-tarefa', 'Enter'); await p.click('#toast button'); await lanca('Cerimonial Teste', '2.000'); await p.click('[data-lanca]'); await entrou('Cerimonial Teste'); assert.equal((await forn('Cerimonial Teste')).tipo, 'Outro'); await p.click('[data-fecha]'); await dlgFechado();
+await linha('sug-2').click(); assert.equal(await p.locator('#o-nome').count(), 0); await p.click('[data-bloco]'); assert.equal(await p.locator('#o-nome').count(), 1); await p.click('[data-fecha]'); await dlgFechado();
+await p.evaluate(() => { T.fornecedores = T.fornecedores.filter((x) => x.nome === 'Fornecedor de teste'); T.tarefas = T.tarefas.filter((t) => t.titulo !== 'Contratar cerimonialista'); T.tarefas.find((t) => t.id === 'sug-6').obs = ''; remoto('fornecedores'); remoto('tarefas'); }); await p.waitForTimeout(100);
 
 // convidados colados, sem repetir; confirmar, apagar e desfazer
 await p.click('#barra [data-tab=convidados]'); await p.click('#l-convidados [data-colar]'); await p.fill('[name=nomes]', '1. Ana Teste\n- Bruno Teste\n\nana teste\nFamília Teste'); await p.click('dialog .pri');

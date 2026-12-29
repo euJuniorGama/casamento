@@ -98,3 +98,7 @@ tbody th button{text-align:left;font-weight:600;color:var(--rio);padding:0;min-h
 .etq-bt{padding:0;flex:none;max-width:112px}.etq{font-size:13px;font-weight:600;line-height:1.25;border-radius:10px;padding:5px 9px;display:inline-block;text-align:center;border:1px dashed #a2988a;color:var(--terra)}
 .etq.e1{background:var(--barro);color:#fff;border:0}.etq.e2{background:var(--bronze);color:#fff;border:0}.etq.e3{background:var(--rio);color:#fff;border:0}
 .opcoes button.etq{font-size:17px;min-height:58px;justify-content:center}.opcoes .etq[aria-pressed=true]{outline:3px solid var(--grafite);outline-offset:2px}.opcoes [data-pula],.opcoes [data-poe=""]{justify-content:center}
+.desc{display:block;font-size:14px;color:var(--terra);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orcs{background:var(--marfim);border-radius:18px;padding:14px 12px;display:grid;gap:10px}.orcs h3{margin:0;font-size:17px;font-weight:650}.novo-orc{display:grid;gap:10px}#o-erro{color:var(--barro);font-weight:600}#o-ok{color:var(--rio);font-weight:600;font-size:15px}#o-erro:empty,#o-ok:empty{display:none}
+.conclui{display:grid;gap:8px;margin-top:10px;font-size:15px}
+.mais summary{list-style:none;cursor:pointer;background:var(--linho);border-radius:14px;min-height:46px;display:grid;place-items:center}.mais summary::-webkit-details-marker{display:none}.mais>div{display:grid;gap:14px;margin-top:14px}
