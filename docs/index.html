@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://afxnvwdyvksjpyubrxio.supabase.co wss://afxnvwdyvksjpyubrxio.supabase.co; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<title>Cintia & Junior</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f7f6f2">
+<meta name="apple-mobile-web-app-title" content="Casamento">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="entrar" hidden></div>
+<div id="app" hidden>
+<div id="topo">
+  <img src="img/monograma.png" alt="Monograma C e J">
+  <nav aria-label="Seções">
+    <button data-tab="inicio"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 4l8 7.5M6 10v10h12V10"/></svg>Início</button>
+    <button data-tab="tarefas"><svg viewBox="0 0 24 24"><path d="m4 6 1.5 1.5L8 5M4 13l1.500 1.500L8 12M4 20l1.500 1.500L8 19M12 6.500h8M12 13.500h8M12 20.500h8"/></svg>Tarefas</button>
+    <button data-tab="fornecedores"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg>Fornecedores</button>
+    <button data-tab="convidados"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.8 3.500 2.700 3.500 5.500"/></svg>Convidados</button>
+  </nav>
+</div>
+<div id="aviso" role="status" hidden></div>
+
+<main>
+<section id="inicio">
+  <div class="capa">
+    <img src="img/simbolo.png" alt="Símbolo do casamento: oxé, abebé, cachoeira, pedra e lírio d'água em traço contínuo">
+    <div>
+      <h1>Cintia & Junior</h1>
+      <p class="cursiva frase">o encontro da pedra e das águas</p>
+      <div id="contagem"></div>
+    </div>
+  </div>
+  <div id="comeco"></div>
+  <div class="blocos">
+    <div class="bloco"><header><h2>Próximos passos</h2><button class="link" data-tab="tarefas">Ver tarefas</button></header><ul id="h-passos"></ul></div>
+    <div class="bloco"><header><h2>Decidir juntos</h2></header><ul id="h-decidir"></ul></div>
+    <div class="bloco"><header><h2>Dinheiro</h2><button class="link" data-tab="fornecedores">Ver fornecedores</button></header><div id="h-dinheiro" class="dado"></div><ul id="h-pagar"></ul></div>
+    <div class="bloco"><header><h2>Convidados</h2><button class="link" data-tab="convidados">Ver lista</button></header><div id="h-gente" class="dado"></div></div>
+  </div>
+  <div class="rodape"><span class="mudo" id="eu"></span><button class="link" id="convidar">Dar acesso ou nova senha</button><button class="link" id="sair">Sair</button></div>
+</section>
+
+<section id="tarefas" hidden>
+  <div class="cab"><h1>Tarefas</h1><button class="sec" id="sugerir">Adicionar lista sugerida</button></div>
+  <form class="rapido" id="rapido"><input id="r-tarefa" placeholder="O que precisa ser feito?" aria-label="Nova tarefa" maxlength="200" autocomplete="off"><button class="pri">Adicionar</button></form>
+  <div class="filtros" id="f-tarefas"></div>
+  <div id="l-tarefas"></div>
+</section>
+
+<section id="fornecedores" hidden>
+  <div class="cab"><h1>Fornecedores</h1><button class="pri" data-novo="fornecedores">Novo fornecedor</button></div>
+  <div class="painel" id="resumo"></div>
+  <div class="filtros" id="f-fornecedores"></div>
+  <div id="l-fornecedores"></div>
+</section>
+
+<section id="convidados" hidden>
+  <div class="cab"><h1>Convidados</h1><div class="acoes"><button class="sec" id="colar">Colar vários nomes</button><button class="pri" data-novo="convidados">Novo convidado</button></div></div>
+  <div class="painel" id="gente"></div>
+  <input id="busca" type="search" placeholder="Buscar por nome ou observação" aria-label="Buscar convidado">
+  <div class="filtros" id="f-convidados" style="margin-top:10px"></div>
+  <div id="l-convidados"></div>
+</section>
+</main>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlg-t"><form id="form" novalidate></form></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script src="vendor/supabase.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

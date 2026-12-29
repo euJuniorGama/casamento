@@ -1,0 +1,11 @@
+# Casamento
+
+App para organizar o casamento a dois (PWA, sem build): `docs/` é o site inteiro. Banco e login no Supabase (projeto `casamento`).
+
+- `docs/app.js`: tarefas, fornecedores com pagamentos, convidados e acesso.
+- `supabase/`: migração do banco e função `cadastro` (cria acesso ou troca senha com código de uso único).
+- Só quem está na tabela `membros` lê ou grava. Mudanças de um aparelho aparecem no outro ao vivo.
+
+Teste ponta a ponta, com Supabase falso: `node testes/navegador.mjs` (precisa do Playwright).
+
+Publicação: GitHub Pages, pasta `docs/` do branch `main`, no endereço de `docs/CNAME`. Ao mudar arquivos da casca, suba a versão em `docs/sw.js`.
