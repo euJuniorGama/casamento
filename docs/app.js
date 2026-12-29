@@ -7,7 +7,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
 /* ---------- opções ---------- */
 const QUEM=['Os dois','Cintia','Junior'];
-const FASE=['Pesquisando','Orçamento recebido','Contratado','Descartado'];
+const FASE=['Orçamento recebido','Contratado','Descartado','Pesquisando']; /* valores guardados no banco */
+const FN={'Orçamento recebido':'Em análise','Contratado':'Aprovado','Descartado':'Não aprovado','Pesquisando':'Sem proposta'};
 const TIPO=['Local','Cerimônia','Buffet','Bebidas','Decoração e flores','Fotografia','Vídeo','Música','Roupas','Beleza','Papelaria','Bolo e doces','Alianças','Transporte','Hospedagem','Lua de mel','Outro'];
 const PEDIDO=['A pedir','Pedido feito','Aceitou','Não pode'];
 const ETAPAS=['Definir o texto','Criar a arte','Aprovar a arte','Produzir','Entregar','Concluído'];
@@ -23,9 +24,9 @@ const SUGESTOES=[
 /* ---------- estado ---------- */
 const D={tarefas:[],fornecedores:[],convidados:[],artes:[]};
 let cfg={},pode=false,aba='inicio',form=null;
-const F={tarefas:'Todas',fornecedores:'Todos',convidados:'Todos',padrinhos:'Todos'};
-const TABS=['inicio','convidados','padrinhos','convites','tarefas','fornecedores'];
-const TITULO={inicio:'Cintia & Junior',convidados:'Convidados',padrinhos:'Padrinhos',convites:'Convites',tarefas:'Tarefas',fornecedores:'Fornecedores'};
+const F={tarefas:'Todas',orcamentos:'Todos',convidados:'Todos',padrinhos:'Todos'};
+const TABS=['inicio','convidados','padrinhos','convites','tarefas','orcamentos','financeiro'];
+const TITULO={inicio:'Cintia & Junior',convidados:'Convidados',padrinhos:'Padrinhos',convites:'Convites',tarefas:'Tarefas',orcamentos:'Orçamentos',financeiro:'Financeiro'};
 const ic=k=>`<svg class="ic" aria-hidden="true"><use href="#i-${k}"/></svg>`;
 
 /* ---------- datas e dinheiro ---------- */
@@ -112,7 +113,7 @@ function vInicio(){
   const az=[['convidados','Convidados',soma(G)-sm('Não vai'),G.length?sm('Confirmado')+' confirmados':'Lista vazia'],
     ['padrinhos','Padrinhos',P.length,P.length?pq('Aceitou')+(pq('Aceitou')===1?' aceitou':' aceitaram'):'Ninguém marcado'],
     ['convites','Convites',Object.keys(ARTE).filter(k=>et(k)==='Concluído').length+' de 2','Padrinhos: '+et('padrinhos').toLowerCase()],
-    ['fornecedores','Contratado',rs(Math.round(c.total)),c.teto?'de '+rs(c.teto):'Teto a definir']];
+    ['financeiro','Aprovado',rs(Math.round(c.total)),c.teto?'de '+rs(c.teto):'Teto a definir']];
   $('h-azulejos').innerHTML=az.map(([t,n,v,d])=>`<button data-tab="${t}" class="az-${t}">${ic(t)}<span>${n}</span><b>${v}</b><small>${esc(d)}</small></button>`).join('');
 }
 const vence=p=>!valida(p.vence)?'<span>Sem data</span>':dist(p.vence)<0?`<span class="tarde">Venceu ${curta(p.vence)}</span>`:dist(p.vence)===0?'<span class="tarde">Vence hoje</span>':`<span>Vence ${curta(p.vence)}</span>`;
@@ -129,17 +130,56 @@ function vTarefas(){
   $('l-tarefas').innerHTML=gr.filter(g=>g[1].length).map(g=>`<p class="grupo">${g[0]}</p><ul class="cartao">${g[1].map(liTarefa).join('')}</ul>`).join('')||
     (T.length?vazio('lirio','Nada neste filtro.'):vazio('pedra','Escrevam a primeira tarefa acima ou partam de uma lista sugerida, com prazos calculados pela data do casamento.'));
 }
-function vFornecedores(){
-  const c=contas(),L=D.fornecedores,f=F.fornecedores,base=Math.max(c.teto,c.total)||1;
-  $('resumo').innerHTML=`<div class="nums dois">${nums([['Teto',c.teto?rs(c.teto):'A definir'],['Contratado',rs(c.total)],['Pago',rs(c.pago)],['Falta pagar',rs(c.falta)]])}</div>
-   <div class="barra" aria-hidden="true"><i style="width:${Math.min(100,c.pago/base*100)}%"></i><i style="width:${c.falta/base*100}%"></i></div>
-   <div class="cab"><span class="${c.teto&&c.total>c.teto?'tarde':'mudo'}">${!c.teto?'Definam um teto para saber quanto ainda cabe.':c.total>c.teto?`O contratado passou ${rs(c.total-c.teto)} do teto.`:`Ainda cabem ${rs(c.teto-c.total)}.`}</span><button class="link" data-cfg>${c.teto?'Editar teto':'Definir teto'}</button></div>`;
-  chips('f-fornecedores',[['Todos',L.length],...FASE.map(x=>[x,L.filter(y=>y.fase===x).length])]);
-  const v=L.filter(x=>f==='Todos'||x.fase===f).sort((a,b)=>FASE.indexOf(a.fase)-FASE.indexOf(b.fase)||String(a.tipo).localeCompare(String(b.tipo),'pt-BR')||n(a.valor)-n(b.valor));
-  $('l-fornecedores').innerHTML=v.length?`<ul class="cartao">${v.map(x=>{const pr=(x.pagamentos||[]).filter(p=>!p.pago).sort((a,b)=>(a.vence||'9999').localeCompare(b.vence||'9999'))[0];
-    return `<li class="it"><button class="corpo" data-abre="fornecedores/${esc(x.id)}"><span class="nome">${esc(x.nome||x.tipo)}</span><span class="meta"><span>${esc(x.tipo)}</span><span class="${x.fase==='Contratado'?'ok':''}">${esc(x.fase)}</span>${x.contato?`<span>${esc(x.contato)}</span>`:''}${x.fase==='Contratado'&&pr?vence(pr):''}</span></button><span class="val">${x.valor?rs(x.valor):'Sem valor'}${pagos(x)?`<br><span class="mudo">${rs(pagos(x))} pagos</span>`:''}</span></li>`}).join('')}</ul>`:
-    L.length?vazio('lirio','Nada neste filtro.'):vazio('cachoeira','Cadastrem cada opção que estiverem avaliando. Só o que for contratado entra na conta do teto.','<button class="pri" data-novo="fornecedores">Novo fornecedor</button>');
+const mudaFase=(id,fase)=>gravar('fornecedores',id,'update',{fase});
+function vOrcamentos(){
+  const L=D.fornecedores,f=F.orcamentos,q=x=>L.filter(y=>y.fase===x).length;
+  chips('f-orcamentos',[['Todos',L.length],...FASE.map(x=>[FN[x],q(x)])]);
+  const v=L.filter(x=>f==='Todos'||FN[x.fase]===f),tipos=[...new Set(v.map(x=>x.tipo))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  $('l-orcamentos').innerHTML=tipos.map(t=>{
+    const disputa=L.filter(x=>x.tipo===t&&x.fase!=='Descartado'&&n(x.valor)>0),menor=disputa.length>1?Math.min(...disputa.map(x=>n(x.valor))):null;
+    return `<p class="grupo">${esc(t)}</p><ul class="cartao">${v.filter(x=>x.tipo===t).sort((a,b)=>FASE.indexOf(a.fase)-FASE.indexOf(b.fase)||(n(a.valor)||1e12)-(n(b.valor)||1e12)).map(x=>{
+      const ab=x.fase==='Orçamento recebido'||x.fase==='Pesquisando';
+      return `<li class="orc"><div class="it"><button class="corpo" data-abre="fornecedores/${esc(x.id)}"><span class="nome">${esc(x.nome)}</span><span class="meta">${x.contato?`<span>${esc(x.contato)}</span>`:''}${menor!==null&&x.fase!=='Descartado'&&n(x.valor)===menor?'<span class="ok">Menor valor</span>':''}</span></button><span class="val"><b>${n(x.valor)?rs(x.valor):'Sem valor'}</b><span class="selo ${x.fase==='Contratado'?'ok':x.fase==='Descartado'?'tarde':''}">${FN[x.fase]}</span></span></div>${ab?`<div class="decide"><button class="sec" data-recusa="${esc(x.id)}">Não aprovar</button><button class="pri" data-aprova="${esc(x.id)}">Aprovar</button></div>`:''}</li>`}).join('')}</ul>`}).join('')||
+    (L.length?vazio('lirio','Nada neste filtro.'):vazio('cachoeira','Lancem cada orçamento que receberem. Ao aprovar um, ele entra sozinho na planilha financeira.','<button class="pri" data-novo="fornecedores">Lançar orçamento</button>'));
 }
+async function aprova(id){const x=D.fornecedores.find(i=>i.id===id);if(!x)return;
+  if(!n(x.valor)){abre('fornecedores',id);$('erro').textContent='Informe o valor antes de aprovar.';return}
+  const antes=x.fase,nome=x.nome,tipo=x.tipo;if(!await mudaFase(id,'Contratado'))return;
+  const o=D.fornecedores.filter(i=>i.id!==id&&i.tipo===tipo&&(i.fase==='Orçamento recebido'||i.fase==='Pesquisando'));
+  if(!o.length||tipo==='Outro')return toast(nome+' aprovado. Já está no Financeiro.','Desfazer',()=>mudaFase(id,antes));
+  folha('Orçamento aprovado',`<p>${esc(nome)} já está no Financeiro. ${o.length===1?'Há mais 1 orçamento':'Há mais '+o.length+' orçamentos'} de ${esc(tipo.toLowerCase())} em aberto. ${o.length===1?'Marcar como não aprovado?':'Marcar todos como não aprovados?'}</p><ul class="cartao">${o.map(i=>`<li class="it"><span class="corpo">${esc(i.nome)}</span><span class="val">${n(i.valor)?rs(i.valor):'Sem valor'}</span></li>`).join('')}</ul><button type="button" class="pri" id="recusa-resto">Marcar como não ${o.length===1?'aprovado':'aprovados'}</button>`);
+  $('form').querySelector('[data-fecha]').textContent='Deixar em aberto';
+  $('recusa-resto').onclick=async e=>{e.target.disabled=true;for(const i of o)if(!await mudaFase(i.id,'Descartado')){e.target.disabled=false;return}$('dlg').close()}}
+async function recusa(id){const x=D.fornecedores.find(i=>i.id===id);if(!x)return;const antes=x.fase;
+  if(await mudaFase(id,'Descartado'))toast(x.nome+' não aprovado.','Desfazer',()=>mudaFase(id,antes))}
+
+/* ---------- financeiro ---------- */
+const aprovados=()=>D.fornecedores.filter(x=>x.fase==='Contratado').sort((a,b)=>String(a.tipo).localeCompare(String(b.tipo),'pt-BR')||String(a.nome).localeCompare(String(b.nome),'pt-BR'));
+const semParcela=x=>Math.max(0,n(x.valor)-(x.pagamentos||[]).reduce((t,p)=>t+n(p.valor),0));
+function vFinanceiro(){
+  const c=contas(),L=aprovados(),base=Math.max(c.teto,c.total)||1;
+  $('resumo').innerHTML=`<div class="nums dois">${nums([['Teto',c.teto?rs(c.teto):'A definir'],['Aprovado',rs(c.total)],['Pago',rs(c.pago)],['Falta pagar',rs(c.falta)]])}</div>
+   <div class="barra" aria-hidden="true"><i style="width:${Math.min(100,c.pago/base*100)}%"></i><i style="width:${c.falta/base*100}%"></i></div>
+   <div class="cab"><span class="${c.teto&&c.total>c.teto?'tarde':'mudo'}">${!c.teto?'Definam um teto para saber quanto ainda cabe.':c.total>c.teto?`O aprovado passou ${rs(c.total-c.teto)} do teto.`:`Ainda cabem ${rs(c.teto-c.total)}.`}</span><button class="link" data-cfg>${c.teto?'Editar teto':'Definir teto'}</button></div>`;
+  $('baixar').hidden=!L.length;
+  if(!L.length)return $('planilha').innerHTML=vazio('pedra','A planilha se monta sozinha com os orçamentos aprovados.','<button class="pri" data-tab="orcamentos">Ver orçamentos</button>');
+  const meses={};c.abertos.forEach(o=>{const k=valida(o.p.vence)?o.p.vence.slice(0,7):'9';(meses[k]??=[]).push(o)});
+  const solto=L.filter(x=>semParcela(x)>.004);
+  $('planilha').innerHTML=`<h2>Planilha</h2><div class="folha"><table><thead><tr><th>Fornecedor</th><th>Tipo</th><th>Aprovado</th><th>Pago</th><th>Falta</th><th>Próximo venc.</th></tr></thead><tbody>${L.map(x=>{const pr=(x.pagamentos||[]).filter(p=>!p.pago&&valida(p.vence)).map(p=>p.vence).sort()[0];
+    return `<tr><th scope="row"><button data-abre="fornecedores/${esc(x.id)}">${esc(x.nome)}</button></th><td>${esc(x.tipo)}</td><td>${rs(x.valor)}</td><td>${rs(pagos(x))}</td><td>${rs(Math.max(0,n(x.valor)-pagos(x)))}</td><td class="${pr&&dist(pr)<0?'tarde':''}">${pr?curta(pr):n(x.valor)-pagos(x)>.004?'Sem data':'Quitado'}</td></tr>`}).join('')}</tbody><tfoot><tr><th scope="row">Total</th><td></td><td>${rs(c.total)}</td><td>${rs(c.pago)}</td><td>${rs(c.falta)}</td><td></td></tr></tfoot></table></div>
+   ${solto.length?`<h2>Sem parcela lançada</h2><ul class="cartao">${solto.map(x=>`<li class="it"><button class="corpo" data-abre="fornecedores/${esc(x.id)}"><span class="nome">${esc(x.nome)}</span><span class="meta">Toque para lançar os pagamentos</span></button><span class="val">${rs(semParcela(x))}</span></li>`).join('')}</ul>`:''}
+   ${c.abertos.length?'<h2>A pagar</h2>':''}${Object.keys(meses).sort().map(k=>`<p class="grupo">${k==='9'?'Sem data':dia(k+'-01').toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}: ${rs(meses[k].reduce((t,o)=>t+n(o.p.valor),0))}</p><ul class="cartao">${meses[k].map(({f,p,i})=>`<li class="it"><button class="marca" role="checkbox" aria-checked="false" aria-label="Marcar como pago: ${esc(f.nome)}, ${rs(p.valor)}" data-paga="${esc(f.id)}/${i}"><i></i></button><button class="corpo" data-abre="fornecedores/${esc(f.id)}"><span class="nome">${esc(f.nome)}</span><span class="meta">${vence(p)}</span></button><span class="val">${rs(p.valor)}</span></li>`).join('')}</ul>`).join('')}`;
+}
+async function paga(ref){const[id,i]=ref.split('/'),igual=JSON.stringify(D.fornecedores.find(x=>x.id===id)?.pagamentos?.[i]);
+  try{await puxa('fornecedores')}catch{return toast('Sem conexão. Nada foi salvo.')}
+  const x=D.fornecedores.find(y=>y.id===id),l=x&&JSON.parse(JSON.stringify(x.pagamentos||[]));
+  if(!l||JSON.stringify(l[i])!==igual)return toast('Este pagamento mudou em outro aparelho. Confira e tente de novo.');
+  l[i].pago=true;if(await gravar('fornecedores',id,'update',{pagamentos:l}))toast('Pagamento de '+rs(l[i].valor)+' marcado como pago.','Desfazer',()=>gravar('fornecedores',id,'update',{pagamentos:x.pagamentos}))}
+function baixa(){
+  const cel=v=>{let t=String(v??'');if(/^[=+\-@\t]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'},num=v=>n(v).toFixed(2).replace('.',','),br=d=>valida(d)?d.split('-').reverse().join('/'):'';
+  const c=contas(),L=aprovados(),ln=[['Fornecedor','Tipo','Aprovado','Pago','Falta pagar','Contato'],...L.map(x=>[x.nome,x.tipo,num(x.valor),num(pagos(x)),num(Math.max(0,n(x.valor)-pagos(x))),x.contato]),['Total','',num(c.total),num(c.pago),num(c.falta),''],[],['Pagamentos'],['Fornecedor','Tipo','Valor','Vencimento','Situação'],...L.flatMap(x=>(x.pagamentos||[]).map(p=>[x.nome,x.tipo,num(p.valor),br(p.vence),p.pago?'Pago':'A pagar']))];
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+ln.map(l=>l.map(cel).join(';')).join('\r\n')],{type:'text/csv'}));a.download='financeiro-casamento-'+hoje()+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+$('baixar').onclick=baixa;
 function vConvidados(){
   const G=D.convidados,f=F.convidados,b=$('busca').value.trim().toLowerCase(),s=x=>soma(G.filter(g=>g.convite===x));
   $('gente').innerHTML=nums([['Na lista',soma(G)],['Confirmados',s('Confirmado')],['Aguardando',s('Convidado')],['Não vão',s('Não vai')]]);
@@ -163,9 +203,9 @@ function vConvites(){$('l-convites').innerHTML=Object.keys(ARTE).map(k=>{const a
   return `<div class="cartao convite"><h2>${ARTE[k]}</h2><p class="mudo">${q===1?'1 convite':q+' convites'} na lista. <span class="${at?'tarde':''}">${valida(a.prazo)?(at?'Era para ':'Entregar até ')+curta(a.prazo)+'.':'Sem prazo de entrega.'}</span></p>
    <ol>${ETAPAS.slice(0,5).map((x,i)=>`<li class="${i<e?'foi':i===e?'agora':''}">${x}</li>`).join('')}</ol>
    <div class="acoes"><button class="sec" data-abre="artes/${k}">Editar</button>${e<5?`<button class="pri" data-avanca="${k}">Concluir etapa</button>`:'<span class="selo ok">Concluído</span>'}</div></div>`}).join('')}
-const V={inicio:vInicio,padrinhos:vPadrinhos,convites:vConvites,tarefas:vTarefas,fornecedores:vFornecedores,convidados:vConvidados};
+const V={inicio:vInicio,padrinhos:vPadrinhos,convites:vConvites,tarefas:vTarefas,orcamentos:vOrcamentos,financeiro:vFinanceiro,convidados:vConvidados};
 let pend=0;
-function contaMenu(){const n={tarefas:D.tarefas.filter(t=>!t.feita).length,convidados:soma(D.convidados),padrinhos:D.convidados.filter(g=>g.padrinho).length};
+function contaMenu(){const n={tarefas:D.tarefas.filter(t=>!t.feita).length,convidados:soma(D.convidados),padrinhos:D.convidados.filter(g=>g.padrinho).length,orcamentos:D.fornecedores.filter(x=>x.fase==='Orçamento recebido').length};
   document.querySelectorAll('[data-n]').forEach(e=>e.textContent=n[e.dataset.n]||'')}
 function pinta(){if(pend)return;pend=requestAnimationFrame(()=>{pend=0;
   const a=document.activeElement,ch=a&&['data-feita','data-abre','data-filtro'].find(x=>a.hasAttribute?.(x)),val=ch&&a.getAttribute(ch);
@@ -185,7 +225,7 @@ let toqueX=null;$('menu').addEventListener('touchstart',e=>toqueX=e.touches[0].c
 $('menu').addEventListener('touchend',e=>{if(toqueX!==null&&toqueX-e.changedTouches[0].clientX>60)fechaMenu();toqueX=null},{passive:true});
 /* folha do botão de adicionar */
 function folha(titulo,html){form={tipo:'folha'};$('form').innerHTML=`<h2 id="dlg-t">${titulo}</h2>${html}<div class="acoes"><button type="button" class="sec" data-fecha>Fechar</button></div>`;if(!$('dlg').open)$('dlg').showModal()}
-const OPC=[['convidados','Convidado','data-novo="convidados"'],['padrinhos','Padrinho ou madrinha','data-novo="padrinhos"'],['colar','Colar vários nomes','data-colar'],['tarefas','Tarefa','data-novo="tarefas"'],['fornecedores','Fornecedor','data-novo="fornecedores"']];
+const OPC=[['convidados','Convidado','data-novo="convidados"'],['padrinhos','Padrinho ou madrinha','data-novo="padrinhos"'],['colar','Colar vários nomes','data-colar'],['tarefas','Tarefa','data-novo="tarefas"'],['orcamentos','Orçamento','data-novo="fornecedores"']];
 $('mais').onclick=()=>folha('Adicionar',`<div class="opcoes">${OPC.map(([i,t,a])=>`<button type="button" ${a}>${ic(i)}${t}</button>`).join('')}</div>`);
 $('instalar').onclick=()=>{fechaMenu();folha('Instalar no celular','<ol class="passo"><li>No iPhone, abra este endereço no Safari. No Android, no Chrome.</li><li>Toque em Compartilhar no iPhone, ou no menu de três pontos no Android.</li><li>Escolha "Adicionar à Tela de Início".</li></ol><p class="mudo">O app passa a abrir em tela cheia, com o monograma como ícone.</p>')};
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('instalar').hidden=true;
@@ -196,13 +236,13 @@ const op=(l,v)=>l.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).jo
 const pagLinha=(p={})=>`<div class="pag"><label>Valor<input name="p-valor" inputmode="decimal" value="${esc(p.txt??campo(p.valor))}"></label><label>Vencimento<input name="p-vence" type="date" value="${esc(p.vence)}"></label><label class="caixa"><input name="p-pago" type="checkbox"${p.pago?' checked':''}>Pago</label><button type="button" class="link" data-tira aria-label="Remover pagamento">Tirar</button></div>`;
 const CAMPOS={
  tarefas:x=>`<label>Tarefa<input name="titulo" maxlength="200" value="${esc(x.titulo)}"></label><div class="dupla"><label>Quem cuida<select name="quem">${op(QUEM,x.quem||'Os dois')}</select></label><label>Prazo<input name="prazo" type="date" value="${esc(x.prazo)}"></label></div>${x.meses&&!x.prazo?`<p class="mudo">${valida(cfg.data)?`Prazo sugerido: ${curta(prazo(x).d)} (preencha só se quiser outro)`:'O prazo sugerido aparece quando a data do casamento for definida.'}</p>`:''}<label class="caixa"><input name="decisao" type="checkbox"${x.decisao?' checked':''}>Precisamos decidir juntos</label><label>Observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
- fornecedores:x=>`<label>Nome<input name="nome" maxlength="120" value="${esc(x.nome)}"></label><div class="dupla"><label>Tipo<select name="tipo">${op(TIPO,x.tipo||'Local')}</select></label><label>Situação<select name="fase">${op(FASE,x.fase||'Pesquisando')}</select></label><label>Valor total (R$)<input name="valor" inputmode="decimal" value="${esc(x.valorTxt??campo(x.valor))}"></label><label>Contato<input name="contato" maxlength="200" placeholder="Telefone ou Instagram" value="${esc(x.contato)}"></label></div><div><p style="font-size:15px;margin-bottom:6px">Pagamentos</p><div id="pags">${(x.pagamentos||[]).map(pagLinha).join('')}</div><button type="button" class="sec" data-mais>Adicionar pagamento</button></div><label>Observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
+ fornecedores:x=>`<label>Fornecedor<input name="nome" maxlength="120" value="${esc(x.nome)}"></label><div class="dupla"><label>Tipo<select name="tipo">${op(TIPO,x.tipo||'Local')}</select></label><label>Situação<select name="fase">${FASE.map(k=>`<option value="${k}"${k===(x.fase||FASE[0])?' selected':''}>${FN[k]}</option>`).join('')}</select></label><label>Valor total (R$)<input name="valor" inputmode="decimal" value="${esc(x.valorTxt??campo(x.valor))}"></label><label>Contato<input name="contato" maxlength="200" placeholder="Telefone ou Instagram" value="${esc(x.contato)}"></label></div><div><p style="font-size:15px;margin-bottom:6px">Pagamentos</p><div id="pags">${(x.pagamentos||[]).map(pagLinha).join('')}</div><button type="button" class="sec" data-mais>Adicionar pagamento</button></div><label>Observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
  convidados:x=>`<label>Nome<input name="nome" maxlength="160" placeholder="Pessoa, casal ou família" value="${esc(x.nome)}"></label><div class="dupla"><label>Quantas pessoas<input name="pessoas" type="number" min="1" max="50" value="${esc(x.pessoas??1)}"></label><label>Convite<select name="convite">${op(CONVITE,x.convite||'A convidar')}</select></label><label class="caixa"><input name="padrinho" type="checkbox"${x.padrinho?' checked':''}>É padrinho ou madrinha</label><label class="so-padrinho">Pedido<select name="pedido">${op(PEDIDO,x.pedido||'A pedir')}</select></label><label>De quem é<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><label>Telefone<input name="fone" type="tel" maxlength="40" value="${esc(x.fone)}"></label></div><label>Observações<textarea name="obs" maxlength="2000" placeholder="Restrição alimentar, mora longe, precisa de hospedagem">${esc(x.obs)}</textarea></label>`,
  cfg:x=>`<div class="dupla"><label>Data do casamento<input name="data" type="date" value="${esc(x.data)}"></label><label>Horário<input name="hora" type="time" value="${esc(x.hora)}"></label></div><label class="caixa"><input name="hora_certa" type="checkbox"${x.hora_certa?' checked':''}>Horário confirmado</label><label>Local<input name="local" maxlength="160" value="${esc(x.local)}"></label><label>Teto de gastos (R$)<input name="teto" inputmode="decimal" value="${esc(x.tetoTxt??campo(x.teto))}"></label>`,
  artes:x=>`<label>Etapa atual<select name="fase">${op(ETAPAS,x.fase)}</select></label><label>Entregar até<input name="prazo" type="date" value="${esc(x.prazo)}"></label><label>Link da arte<input name="link" type="url" maxlength="500" placeholder="https://" value="${esc(x.link)}"></label>${/^https:\/\//.test(x.link||'')?`<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir a arte</a>`:''}<label>Texto e observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
  colar:x=>`<label>Um nome por linha<textarea name="nomes" style="min-height:200px">${esc(x.nomes)}</textarea></label><label>De quem são<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><label class="caixa"><input name="padrinho" type="checkbox"${x.padrinho?' checked':''}>São padrinhos e madrinhas</label><p class="mudo">Cada linha entra como 1 pessoa, ainda a convidar. Nomes que já estão na lista são ignorados.</p>`
 };
-const TIT={tarefas:'tarefa',fornecedores:'fornecedor',convidados:'convidado'};
+const TIT={tarefas:'tarefa',fornecedores:'orçamento',convidados:'convidado'};
 function abre(tipo,id,rasc){
   const x=rasc||(tipo==='cfg'?cfg:id?D[tipo].find(i=>i.id===id):{});if(!x)return;
   fechaMenu();form={tipo,id,antes:null};
@@ -222,6 +262,7 @@ async function salva(){
   if(tipo==='artes'&&o.link&&!/^https:\/\//.test(o.link))return erro('O link precisa começar com https://');
   if(tipo==='cfg'){o.teto=lerValor(o.teto);if(o.teto===null)return erro('Confira o teto. Exemplo: 12.500,00')}
   if(tipo==='fornecedores'){if(!o.nome)return erro('Escreva o nome do fornecedor.');o.valor=lerValor(o.valor);if(o.valor===null)return erro('Confira o valor total. Exemplo: 12.500,00');
+    if(o.fase==='Contratado'&&!o.valor)return erro('Informe o valor antes de aprovar.');
     o.pagamentos=o.pagamentos.map(p=>({valor:lerValor(p.txt),vence:p.vence,pago:p.pago}));if(o.pagamentos.some(p=>p.valor===null))return erro('Confira o valor dos pagamentos.');
     o.pagamentos=o.pagamentos.filter(p=>p.valor||p.vence);const s=o.pagamentos.reduce((a,p)=>a+p.valor,0);
     if(s>o.valor+.004)return erro(`Os pagamentos somam ${rs(s)}, mais que o valor total.`)}
@@ -250,6 +291,8 @@ document.addEventListener('click',async ev=>{
   if(d.tab){if(location.hash.slice(1)!==d.tab)location.hash=d.tab;vai(d.tab)}
   else if(d.abre){const[c,i]=d.abre.split('/');abre(c,i)}
   else if(d.novo)d.novo==='padrinhos'?abre('convidados',null,{padrinho:true}):abre(d.novo);
+  else if(d.aprova||d.recusa){b.disabled=true;await(d.aprova?aprova(d.aprova):recusa(d.recusa));b.disabled=false}
+  else if(d.paga){b.disabled=true;b.setAttribute('aria-checked','true');await paga(d.paga);pinta()}
   else if(d.avanca){const a=D.artes.find(x=>x.id===d.avanca),e=ETAPAS.indexOf(a?.fase);if(a&&e<5&&!b.disabled){b.disabled=true;const de=a.fase;if(await gravar('artes',a.id,'update',{fase:ETAPAS[e+1]}))toast('Etapa concluída: '+de.toLowerCase()+'.','Desfazer',()=>gravar('artes',d.avanca,'update',{fase:de}))}}
   else if('cfg'in d)abre('cfg');
   else if('colar'in d)abre('colar',null,{padrinho:aba==='padrinhos'});

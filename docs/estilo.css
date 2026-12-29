@@ -35,10 +35,10 @@ main{max-width:760px;margin:auto;padding:14px 14px calc(120px + env(safe-area-in
 #comeco h2{margin:20px 0 6px}.comeco li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;font-size:15px}.comeco li+li{border-top:1px solid var(--linho)}.comeco button{flex:none}
 .azulejos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
 .azulejos button{display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:left;border-radius:18px;padding:14px;color:#fff;gap:2px 6px}.azulejos .ic{grid-area:1/2}.azulejos span{grid-area:1/1;font-weight:600}.azulejos b{grid-column:1/-1;font-size:26px;font-weight:650;line-height:1.3;margin-top:8px;font-variant-numeric:tabular-nums}.azulejos small{grid-column:1/-1;font-size:14px}
-.az-convidados{background:var(--rio)}.az-padrinhos{background:var(--barro)}.az-convites{background:var(--bronze)}.az-fornecedores{background:var(--terra)}
+.az-convidados{background:var(--rio)}.az-padrinhos{background:var(--barro)}.az-convites{background:var(--bronze)}.az-financeiro{background:var(--terra)}
 .blocos header{display:flex;align-items:center;justify-content:space-between;margin:20px 0 6px}.nada{padding:14px 0}
 
-li.it{display:flex;align-items:center;gap:8px;padding:3px 0}li.it+li.it{border-top:1px solid #ece7dc}
+.it{display:flex;align-items:center;gap:8px;padding:3px 0}li.it+li.it,.orc+.orc{border-top:1px solid #ece7dc}
 .corpo{flex:1;text-align:left;padding:9px 2px}.nome,.meta{display:block}.nome{overflow-wrap:anywhere}.meta{display:flex;flex-wrap:wrap;gap:0 10px;font-size:14px;color:var(--terra)}
 .val{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.feita .nome{text-decoration:line-through;color:var(--terra)}
 .bola{width:38px;height:38px;border-radius:50%;background:var(--linho);display:grid;place-items:center;font-weight:600;flex:none}
@@ -83,6 +83,13 @@ form:not(:has([name=padrinho]:checked)) .so-padrinho{visibility:hidden}
  dialog{margin:auto;border-radius:22px}dialog form::before{display:none}#toast{bottom:28px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:899px){.az-fornecedores b{font-size:clamp(19px,5.6vw,24px)!important;white-space:nowrap}}
+@media(max-width:899px){.az-financeiro b{font-size:clamp(19px,5.6vw,24px)!important;white-space:nowrap}}
 .convite h2{margin-bottom:8px}
 .nums span{font-size:clamp(12px,3.3vw,13px)}
+.primeiro{margin-top:0;min-height:50px}#planilha h2{margin:20px 0 6px}
+.orc{padding:3px 0 10px}.orc .val b{display:block}.orc .selo{display:inline-block}.decide{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.folha{overflow-x:auto;background:var(--cartao);border-radius:18px;box-shadow:0 1px 3px #3d363018}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:10px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid #ece7dc;border-right:1px solid #ece7dc}th{font-weight:600}thead th{background:var(--marfim);font-size:14px}td:nth-child(2),th:nth-child(2){text-align:left}
+tr>:first-child{position:sticky;left:0;text-align:left;background:var(--cartao);white-space:normal;min-width:128px;max-width:150px}thead tr>:first-child{background:var(--marfim)}tr>:last-child{border-right:0}
+tbody th button{text-align:left;font-weight:600;color:var(--rio);padding:0;min-height:32px;overflow-wrap:anywhere}tfoot tr>*{background:var(--grafite)!important;color:#fff;font-weight:650;border-color:var(--grafite)}

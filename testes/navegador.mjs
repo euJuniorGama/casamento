@@ -68,10 +68,24 @@ await p.locator('#l-tarefas [data-abre="tarefas/sug-6"]').click(); await foto('0
 await p.waitForFunction(() => T.tarefas.find((t) => t.id === 'sug-6').quem === 'Cintia'); await foto('04-tarefas'); await larga(p);
 
 // fornecedor com pagamentos
-await p.click('#abre-menu'); await p.waitForTimeout(300); await foto('14-dlg-menu'); await p.click('#menu [data-tab=fornecedores]'); assert.equal(await p.evaluate(() => document.querySelector('#menu').inert), true); await p.click('#mais'); await p.waitForTimeout(300); await foto('15-dlg-mais'); await p.click('dialog [data-novo=fornecedores]'); await p.fill('[name=nome]', 'Fornecedor de teste'); await p.selectOption('[name=fase]', 'Contratado'); await p.fill('[name=valor]', '12.500,50');
+await p.click('#abre-menu'); await p.waitForTimeout(300); await foto('14-dlg-menu'); await p.click('#menu [data-tab=orcamentos]'); assert.equal(await p.evaluate(() => document.querySelector('#menu').inert), true); await p.click('#mais'); await p.waitForTimeout(300); await foto('15-dlg-mais'); await p.click('dialog [data-novo=fornecedores]'); await p.fill('[name=nome]', 'Fornecedor de teste'); await p.selectOption('[name=fase]', 'Contratado'); await p.fill('[name=valor]', '12.500,50');
 await p.click('[data-mais]'); await p.fill('[name=p-valor]', '20000'); await p.check('[name=p-pago]'); await p.click('dialog .pri'); assert.match(await txt('#erro'), /somam/);
 await p.fill('[name=p-valor]', '2.500,50'); await p.click('[data-mais]'); await p.locator('[name=p-valor]').nth(1).fill('10000'); await p.locator('[name=p-vence]').nth(1).fill(await em(10)); await foto('05-dlg-fornecedor'); await p.click('dialog .pri');
-await p.waitForSelector('#l-fornecedores li'); const r = await txt('#resumo'); assert.match(r, /12\.500,50/); assert.match(r, /2\.500,50/); assert.match(r, /10\.000/); assert.match(r, /27\.499,50/); await foto('06-fornecedores'); await larga(p);
+await p.waitForSelector('#l-orcamentos li');
+// aprovar: exige valor, pergunta pelos concorrentes e alimenta o financeiro
+const orc = async (nome, tipo, valor) => { await p.click('#orcamentos .primeiro'); await p.fill('[name=nome]', nome); await p.selectOption('[name=tipo]', tipo); await p.fill('[name=valor]', valor); await p.click('dialog .pri'); await p.waitForSelector(`#l-orcamentos >> text=${nome}`); };
+await orc('Buffet A Teste', 'Buffet', '9.000'); await orc('Buffet B Teste', 'Buffet', '8.000'); await orc('Buffet C Teste', 'Buffet', '');
+assert.equal(await p.locator('text=Menor valor').count(), 1); await foto('17-orcamentos'); await larga(p);
+const bt = (acao, nome) => p.locator('.orc', { hasText: nome }).locator(`[data-${acao}]`);
+await bt('aprova', 'Buffet C').click(); assert.match(await txt('#erro'), /Informe o valor/); await p.click('[data-fecha]');
+await bt('recusa', 'Buffet C').click(); await p.waitForFunction(() => T.fornecedores.some((x) => x.fase === 'Descartado')); await p.click('text=Desfazer'); await p.waitForFunction(() => !T.fornecedores.some((x) => x.fase === 'Descartado')); await p.waitForTimeout(60);
+await bt('aprova', 'Buffet B').click(); await p.waitForSelector('#recusa-resto'); await p.waitForTimeout(300); await foto('18-dlg-aprovado'); await p.click('#recusa-resto'); await p.waitForFunction(() => T.fornecedores.filter((x) => x.fase === 'Descartado').length === 2 && !document.querySelector('#dlg').open);
+await p.click('#abre-menu'); await p.waitForTimeout(300); await p.click('#menu [data-tab=financeiro]'); await p.waitForTimeout(300); await foto('19-financeiro'); await larga(p);
+assert.match(await txt('tfoot'), /20\.500,50/); assert.doesNotMatch(await txt('#planilha'), /Buffet A/); assert.match(await txt('#planilha'), /Sem parcela lançada/);
+const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#baixar')]); const csv = await readFile(await dl.path(), 'utf8'); assert.match(csv, /"Total";"";"20500,50";"2500,50";"18000,00"/); assert.match(csv, /"A pagar"/);
+await p.click('[data-paga]'); await p.waitForFunction(() => T.fornecedores.some((x) => (x.pagamentos || []).filter((y) => y.pago).length === 2)); await p.click('text=Desfazer'); await p.waitForFunction(() => !T.fornecedores.some((x) => (x.pagamentos || []).filter((y) => y.pago).length === 2)); await p.waitForTimeout(60);
+await p.evaluate(() => { T.fornecedores = T.fornecedores.filter((x) => x.tipo !== 'Buffet'); remoto('fornecedores'); }); await p.waitForFunction(() => !document.querySelector('#planilha').innerText.includes('Buffet'));
+const r = await txt('#resumo'); assert.match(r, /12\.500,50/); assert.match(r, /2\.500,50/); assert.match(r, /10\.000/); assert.match(r, /27\.499,50/); await foto('06-fornecedores'); await larga(p);
 
 // convidados colados, sem repetir; confirmar, apagar e desfazer
 await p.click('#barra [data-tab=convidados]'); await p.click('#l-convidados [data-colar]'); await p.fill('[name=nomes]', '1. Ana Teste\n- Bruno Teste\n\nana teste\nFamília Teste'); await p.click('dialog .pri');
@@ -82,7 +96,7 @@ await p.waitForSelector('text=Bruno Teste'); await foto('07-convidados'); await 
 await p.fill('#busca', 'fam'); await p.waitForFunction(() => document.querySelectorAll('#l-convidados li').length === 1); await p.fill('#busca', '');
 
 // padrinhos e convites
-await p.click('#barra [data-tab=padrinhos]'); await p.waitForSelector('text=Nenhum padrinho'); await p.click('#l-padrinhos [data-colar]'); assert.equal(await p.isChecked('[name=padrinho]'), true); await p.fill('[name=nomes]', 'Casal Padrinho Teste'); await p.click('dialog .pri');
+await p.click('#abre-menu'); await p.waitForTimeout(300); await p.click('#menu [data-tab=padrinhos]'); await p.waitForSelector('text=Nenhum padrinho'); await p.click('#l-padrinhos [data-colar]'); assert.equal(await p.isChecked('[name=padrinho]'), true); await p.fill('[name=nomes]', 'Casal Padrinho Teste'); await p.click('dialog .pri');
 await p.click('text=Casal Padrinho Teste'); await p.selectOption('[name=pedido]', 'Aceitou'); await foto('12-dlg-convidado'); await p.click('dialog .pri'); await p.waitForFunction(() => T.convidados.some((g) => g.padrinho && g.pedido === 'Aceitou')); await p.waitForSelector('#l-padrinhos .selo.ok'); await foto('13-padrinhos'); await larga(p);
 await p.click('#barra [data-tab=inicio]'); await p.waitForFunction(() => document.querySelector('.az-padrinhos').innerText.includes('1 aceitou')); await p.click('.az-convites');
 await p.click('[data-abre="artes/padrinhos"]'); await p.selectOption('[name=fase]', 'Criar a arte'); await p.fill('[name=link]', 'javascript:alert(1)'); await p.click('dialog .pri'); assert.match(await txt('#erro'), /https/); await p.fill('[name=link]', 'https://exemplo.com/a'); await p.click('dialog .pri');
@@ -95,6 +109,6 @@ await p.click('#barra [data-tab=tarefas]'); await p.evaluate(() => { falha = tru
 await p.click('#barra [data-tab=inicio]'); await p.waitForTimeout(4200); await foto('08-inicio'); await larga(p);
 await p.click('#abre-menu'); await p.waitForTimeout(300); await p.click('#convidar'); await p.click('text=Dar acesso a outra pessoa'); await p.waitForSelector('.codigo'); assert.equal(await txt('.codigo'), 'ABCD-1234-EF56'); await foto('09-dlg-acesso'); await p.click('[data-fecha]');
 await p.setViewportSize({ width: 1280, height: 860 }); await foto('10-inicio-pc'); await larga(p);
-await p.click('#menu [data-tab=fornecedores]'); await foto('11-fornecedores-pc'); await p.setViewportSize({ width: 360, height: 740 }); for (const t of ['inicio', 'tarefas', 'fornecedores', 'convidados', 'padrinhos', 'convites']) { await p.click('#abre-menu'); await p.waitForTimeout(300); await p.click(`#menu [data-tab=${t}]`); await larga(p); }
+await p.click('#menu [data-tab=financeiro]'); await foto('11-financeiro-pc'); await p.setViewportSize({ width: 360, height: 740 }); for (const t of ['inicio', 'tarefas', 'orcamentos', 'financeiro', 'convidados', 'padrinhos', 'convites']) { await p.click('#abre-menu'); await p.waitForTimeout(300); await p.click(`#menu [data-tab=${t}]`); await larga(p); }
 assert.deepEqual(erros, []); console.log('tudo certo');
 await nav.close(); srv.close();
