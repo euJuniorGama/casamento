@@ -227,7 +227,7 @@ $('menu').addEventListener('touchend',e=>{if(toqueX!==null&&toqueX-e.changedTouc
 function folha(titulo,html){form={tipo:'folha'};$('form').innerHTML=`<h2 id="dlg-t">${titulo}</h2>${html}<div class="acoes"><button type="button" class="sec" data-fecha>Fechar</button></div>`;if(!$('dlg').open)$('dlg').showModal()}
 const OPC=[['convidados','Convidado','data-novo="convidados"'],['padrinhos','Padrinho ou madrinha','data-novo="padrinhos"'],['colar','Colar vários nomes','data-colar'],['tarefas','Tarefa','data-novo="tarefas"'],['orcamentos','Orçamento','data-novo="fornecedores"']];
 $('mais').onclick=()=>folha('Adicionar',`<div class="opcoes">${OPC.map(([i,t,a])=>`<button type="button" ${a}>${ic(i)}${t}</button>`).join('')}</div>`);
-$('instalar').onclick=()=>{fechaMenu();folha('Instalar no celular','<ol class="passo"><li>No iPhone, abra este endereço no Safari. No Android, no Chrome.</li><li>Toque em Compartilhar no iPhone, ou no menu de três pontos no Android.</li><li>Escolha "Adicionar à Tela de Início".</li></ol><p class="mudo">O app passa a abrir em tela cheia, com o monograma como ícone.</p>')};
+$('instalar').onclick=()=>{fechaMenu();folha('Instalar no celular','<ol class="passo"><li>No iPhone, abra este endereço no Safari. No Android, no Chrome.</li><li>Toque em Compartilhar no iPhone, ou no menu de três pontos no Android.</li><li>Escolha "Adicionar à Tela de Início".</li></ol><p class="mudo">O app passa a abrir em tela cheia, com o símbolo de vocês como ícone.</p>')};
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('instalar').hidden=true;
 addEventListener('hashchange',()=>vai(location.hash.slice(1)));
 
