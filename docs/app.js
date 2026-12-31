@@ -25,6 +25,7 @@ const SUGESTOES=[
 
 /* ---------- estado ---------- */
 const D={tarefas:[],fornecedores:[],convidados:[],artes:[]};
+let eu=null; /* quem entrou: {user_id,nome,papel} */
 let cfg={},pode=false,aba='inicio',form=null;
 const F={tarefas:'Todas',orcamentos:'Todos',convidados:'Todos',padrinhos:'Todos'};
 let lista='ampla'; /* convidados: lista ampla ou lista final */
@@ -271,9 +272,13 @@ const V={inicio:vInicio,padrinhos:vPadrinhos,convites:vConvites,tarefas:vTarefas
 let pend=0;
 function contaMenu(){const n={tarefas:D.tarefas.filter(t=>!t.feita).length,convidados:soma(D.convidados),padrinhos:D.convidados.filter(g=>g.padrinho).length,orcamentos:D.fornecedores.filter(x=>x.fase==='Orçamento recebido').length};
   document.querySelectorAll('[data-n]').forEach(e=>e.textContent=n[e.dataset.n]||'')}
+/* número do ícone: tarefas abertas de quem entrou, com data limite em até 3 dias ou vencida (mesma regra da função avisos) */
+const noPrazo=t=>!t.feita&&valida(t.prazo)&&dist(t.prazo)<=3&&(t.quem==='Os dois'||t.quem===eu?.papel);
+function contaPrazo(){if(!eu||!pode)return;const k=D.tarefas.filter(noPrazo).length,b=$('n-prazo');b.hidden=!k;b.textContent=k;b.setAttribute('aria-label',k===1?'1 com prazo perto':k+' com prazo perto');
+  (k?navigator.setAppBadge?.(k):navigator.clearAppBadge?.())?.catch?.(()=>{})}
 function pinta(){if(pend)return;pend=requestAnimationFrame(()=>{pend=0;
   const a=document.activeElement,ch=a&&['data-feita','data-final','data-etq','data-abre','data-filtro'].find(x=>a.hasAttribute?.(x)),val=ch&&a.getAttribute(ch);
-  V[aba]();contaMenu();if(form?.tipo==='tarefas'&&$('orc-lista')){const t=D.tarefas.find(x=>x.id===form.id);if(t)$('orc-lista').innerHTML=listaOrc(t)}if(ch)[...document.querySelectorAll(`#${aba} [${ch}]`)].find(x=>x.getAttribute(ch)===val)?.focus({preventScroll:true})})}
+  V[aba]();contaMenu();contaPrazo();if(form?.tipo==='tarefas'&&$('orc-lista')){const t=D.tarefas.find(x=>x.id===form.id);if(t)$('orc-lista').innerHTML=listaOrc(t)}if(ch)[...document.querySelectorAll(`#${aba} [${ch}]`)].find(x=>x.getAttribute(ch)===val)?.focus({preventScroll:true})})}
 function vai(t,sobe=true){aba=TABS.includes(t)?t:'inicio';TABS.forEach(x=>$(x).hidden=x!==aba);fechaMenu();
   $('titulo').textContent=TITULO[aba];
   document.querySelectorAll('#menu [data-tab],#barra [data-tab]').forEach(b=>b.dataset.tab===aba?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
@@ -299,7 +304,7 @@ addEventListener('hashchange',()=>vai(location.hash.slice(1)));
 const op=(l,v)=>l.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
 const pagLinha=(p={})=>`<div class="pag"><label>Valor<input name="p-valor" inputmode="decimal" value="${esc(p.txt??campo(p.valor))}"></label><label>Vencimento<input name="p-vence" type="date" value="${esc(p.vence)}"></label><label class="caixa"><input name="p-pago" type="checkbox"${p.pago?' checked':''}>Pago</label><button type="button" class="link" data-tira aria-label="Remover pagamento">Tirar</button></div>`;
 const CAMPOS={
- tarefas:x=>`<label>Tarefa<input name="titulo" maxlength="200" value="${esc(x.titulo)}"></label><div class="dupla"><label>Quem cuida<select name="quem">${op(QUEM,x.quem||'Os dois')}</select></label><label>Prazo<input name="prazo" type="date" value="${esc(x.prazo)}"></label></div>${x.meses&&!x.prazo?`<p class="mudo">${valida(cfg.data)?`Prazo sugerido: ${curta(prazo(x).d)} (preencha só se quiser outro)`:'O prazo sugerido aparece quando a data do casamento for definida.'}</p>`:''}${x.id?blocoOrc(x):''}<label class="caixa"><input name="decisao" type="checkbox"${x.decisao?' checked':''}>Precisamos decidir juntos</label><label>Observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
+ tarefas:x=>`<label>Tarefa<input name="titulo" maxlength="200" value="${esc(x.titulo)}"></label><div class="dupla"><label>Quem cuida<select name="quem">${op(QUEM,x.quem||'Os dois')}</select></label><label>Prazo<input name="prazo" type="date" value="${esc(x.prazo)}"></label></div>${x.prazo?`<p class="mudo">Aviso ${!x.quem||x.quem==='Os dois'?'para os dois':'só para '+esc(x.quem)}: 3 dias antes, na véspera, no dia e se passar do prazo.</p>`:''}${x.meses&&!x.prazo?`<p class="mudo">${valida(cfg.data)?`Prazo sugerido: ${curta(prazo(x).d)} (para receber avisos, preencha a data)`:'O prazo sugerido aparece quando a data do casamento for definida.'}</p>`:''}${x.id?blocoOrc(x):''}<label class="caixa"><input name="decisao" type="checkbox"${x.decisao?' checked':''}>Precisamos decidir juntos</label><label>Observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
  fornecedores:x=>`<label>Fornecedor<input name="nome" maxlength="120" value="${esc(x.nome)}"></label><div class="dupla"><label>Valor total (R$)<input name="valor" inputmode="decimal" value="${esc(x.valorTxt??campo(x.valor))}"></label><label>Tipo<select name="tipo">${op(TIPO,x.tipo||'Local')}</select></label></div><details class="mais"${x.id?' open':''}><summary>Detalhes</summary><div><label>Detalhes do orçamento<textarea name="obs" maxlength="4000" placeholder="O que está incluso, condições, prazo">${esc(x.obs)}</textarea></label><div class="dupla"><label>Situação<select name="fase">${FASE.map(k=>`<option value="${k}"${k===(x.fase||FASE[0])?' selected':''}>${FN[k]}</option>`).join('')}</select></label><label>Contato<input name="contato" maxlength="200" placeholder="Telefone ou Instagram" value="${esc(x.contato)}"></label></div><label>Tarefa<select name="tarefa"><option value="">Ligar pelo tipo</option>${D.tarefas.filter(t=>t.id===x.tarefa||tiposDe(t).length).sort(ordem).map(t=>`<option value="${esc(t.id)}"${t.id===x.tarefa?' selected':''}>${esc(t.titulo)}</option>`).join('')}</select></label><div><p style="font-size:15px;margin-bottom:6px">Pagamentos</p><div id="pags">${(x.pagamentos||[]).map(pagLinha).join('')}</div><button type="button" class="sec" data-mais>Adicionar pagamento</button></div></div></details>`,
  convidados:x=>`<label>Nome<input name="nome" maxlength="160" placeholder="Pessoa, casal ou família" value="${esc(x.nome)}"></label><div class="dupla"><label>Quantas pessoas<input name="pessoas" type="number" min="1" max="50" value="${esc(x.pessoas??1)}"></label><label>Etiqueta<select name="etiqueta"><option value="">${SEM}</option>${op(ETIQ.map(e=>e[0]),x.etiqueta)}</select></label><label class="caixa"><input name="na_final" type="checkbox"${x.na_final?' checked':''}>Na lista final</label><label>Convite<select name="convite">${op(CONVITE,x.convite||'A convidar')}</select></label><label class="caixa"><input name="padrinho" type="checkbox"${x.padrinho?' checked':''}>É padrinho ou madrinha</label><label class="so-padrinho">Pedido<select name="pedido">${op(PEDIDO,x.pedido||'A pedir')}</select></label><label>De quem é<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><label>Telefone<input name="fone" type="tel" maxlength="40" value="${esc(x.fone)}"></label></div><label>Observações<textarea name="obs" maxlength="2000" placeholder="Restrição alimentar, mora longe, precisa de hospedagem">${esc(x.obs)}</textarea></label>`,
  cfg:x=>`<div class="dupla"><label>Data do casamento<input name="data" type="date" value="${esc(x.data)}"></label><label>Horário<input name="hora" type="time" value="${esc(x.hora)}"></label></div><label class="caixa"><input name="hora_certa" type="checkbox"${x.hora_certa?' checked':''}>Horário confirmado</label><label>Local<input name="local" maxlength="160" value="${esc(x.local)}"></label><label>Teto de gastos (R$)<input name="teto" inputmode="decimal" value="${esc(x.tetoTxt??campo(x.teto))}"></label>`,
@@ -422,7 +427,41 @@ async function codigo(){
     catch{toast('Não consegui gerar o código. Tente de novo.')}b.disabled=false});
   $('dlg').showModal()}
 $('convidar').onclick=()=>{fechaMenu();codigo()};
-$('sair').onclick=async()=>{await db.auth.signOut({scope:'local'});location.reload()};
+$('sair').onclick=async()=>{await desliga().catch(()=>{});navigator.clearAppBadge?.()?.catch?.(()=>{});await db.auth.signOut({scope:'local'});location.reload()};
+
+/* ---------- avisos no celular ---------- */
+const temPush='serviceWorker'in navigator&&'PushManager'in window&&'Notification'in window;
+const instalado=()=>matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
+const guarda=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}};
+const inscricao=async()=>temPush?(await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription():null;
+const funcao=async corpo=>{const{data,error}=await db.functions.invoke('avisos',{body:corpo});if(error){const c=await error.context?.json?.().catch(()=>null);throw{dito:c?.erro}}return data};
+const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function inscreve(){const{chave}=await funcao({acao:'chave'}),reg=await navigator.serviceWorker.ready;
+  const s=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes(chave)}),j=s.toJSON();
+  try{await q(db.rpc('registra_aparelho',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth}))}catch(e){await s.unsubscribe().catch(()=>{});throw e}
+  guarda('avisos','sim');return s}
+async function desliga(){const s=await inscricao();guarda('avisos','nao');if(!s)return;await q(db.rpc('remove_aparelho',{p_endpoint:s.endpoint}));await s.unsubscribe()}
+async function estadoAvisos(){const on=temPush&&Notification.permission==='granted'&&!!await inscricao().catch(()=>null);
+  $('avisos-est').textContent=on?'Ligados':'Desligados';$('chama-avisos').hidden=on||!temPush||!instalado()||Notification.permission==='denied'||guarda('avisos')==='nao';return on}
+/* a permissão precisa ser pedida direto no toque, antes de qualquer espera */
+async function liga(b){b.disabled=true;try{
+    if(await Notification.requestPermission()!=='granted')return telaAvisos();
+    const s=await inscreve();await telaAvisos();const r=await funcao({acao:'teste',endpoint:s.endpoint});if(r?.ok)toast('Avisos ligados. Mandei um de teste para este aparelho.')
+  }catch(e){toast(e?.dito||'Não consegui ligar os avisos. Confira a internet e tente de novo.');estadoAvisos()}finally{b.disabled=false}}
+async function telaAvisos(){const on=await estadoAvisos(),neg=temPush&&Notification.permission==='denied';
+  folha('Avisos no celular',`<p>Às 9h, quem cuida da tarefa recebe um aviso 3 dias antes da data limite, na véspera, no dia e se o prazo passar. Tarefa dos dois avisa os dois.</p>${
+    !temPush?'<p class="mudo">Neste aparelho, os avisos só funcionam com o app instalado. No iPhone, abra este endereço no Safari, toque em Compartilhar, escolha "Adicionar à Tela de Início" e abra o app pelo ícone. É preciso iOS 16.4 ou mais novo.</p>':
+    neg?'<p class="mudo">Os avisos estão bloqueados neste aparelho. No iPhone, abra Ajustes, Notificações, Casamento e permita. Depois volte aqui.</p>':
+    on?'<p class="ok">Ligados neste aparelho.</p><button type="button" class="sec" id="av-teste">Mandar um aviso de teste</button><button type="button" class="link" id="av-nao">Desligar neste aparelho</button>':
+    '<p class="mudo">Cada um liga no próprio celular.</p><button type="button" class="pri" id="av-sim">Ligar avisos</button>'}`);
+  const lig=(id,fn)=>{if($(id))$(id).onclick=e=>fn(e.currentTarget)};lig('av-sim',liga);
+  lig('av-teste',async b=>{b.disabled=true;try{await funcao({acao:'teste',endpoint:(await inscricao()).endpoint});toast('Aviso enviado.')}catch(e){toast(e?.dito||'Não consegui enviar. Tente de novo.')}b.disabled=false});
+  lig('av-nao',async b=>{b.disabled=true;try{await desliga();await telaAvisos()}catch{toast('Não consegui desligar. Tente de novo.');b.disabled=false}})}
+$('avisos').onclick=()=>{fechaMenu();telaAvisos()};$('avisos-sim').onclick=e=>liga(e.currentTarget);
+$('avisos-nao').onclick=()=>{guarda('avisos','nao');estadoAvisos();toast('Quando quiser, ligue em Avisos no celular, no menu.')};
+/* o endereço do aparelho pode mudar: confere a cada abertura */
+async function confereAvisos(){if(temPush&&Notification.permission==='granted'&&guarda('avisos')==='sim')await inscreve().catch(()=>{});await estadoAvisos()}
+if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.ir&&!$('app').hidden&&!$('dlg').open)vai(e.data.ir)});
 
 /* ---------- início e dados ---------- */
 function aviso(t){$('aviso').textContent=t;$('aviso').hidden=!t}
@@ -436,10 +475,10 @@ function acompanha(){ /* mudanças feitas no outro aparelho chegam sozinhas */
   addEventListener('online',atualiza);addEventListener('offline',()=>{pode=false;aviso('Sem conexão. O que aparece pode estar desatualizado.')})}
 async function inicia(){
   const{data:{session}}=await db.auth.getSession();if(!session)return telaEntrar();
-  let eu;try{eu=await q(db.from('membros').select('*').eq('user_id',session.user.id))}catch{}
-  if(eu&&!eu.length){await db.auth.signOut({scope:'local'});return telaEntrar('entrar','Este login não tem acesso ao app.')}
-  $('entrar').hidden=true;$('entrar').innerHTML='';$('app').hidden=false;$('eu').textContent=eu?'Você entrou como '+eu[0].nome:'';
-  setTimeout(abriu,4000);aviso('Carregando os dados de vocês…');vai(location.hash.slice(1),false);await atualiza();abriu();acompanha()}
+  let m;try{m=await q(db.from('membros').select('*').eq('user_id',session.user.id))}catch{}
+  eu=m?.[0]||null;if(m&&!m.length){await db.auth.signOut({scope:'local'});return telaEntrar('entrar','Este login não tem acesso ao app.')}
+  $('entrar').hidden=true;$('entrar').innerHTML='';$('app').hidden=false;$('eu').textContent=eu?'Você entrou como '+eu.nome:'';
+  setTimeout(abriu,4000);aviso('Carregando os dados de vocês…');vai(location.hash.slice(1),false);await atualiza();abriu();acompanha();confereAvisos()}
 db.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&!$('app').hidden)setTimeout(()=>telaEntrar(),0)});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 inicia();

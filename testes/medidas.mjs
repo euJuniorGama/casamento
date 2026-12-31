@@ -49,7 +49,7 @@ const prepara = async () => {
 };
 const CENAS = [
   ...['inicio', 'convidados', 'padrinhos', 'convites', 'tarefas', 'orcamentos', 'financeiro'].map((t) => [t, t]), ['lista final', 'convidados', '[data-lista=final]'],
-  ['mais', 'inicio', '#mais'], ['casamento', 'inicio', '#menu [data-cfg]'], ['acesso', 'inicio', '#convidar'], ['instalar', 'inicio', '#instalar'],
+  ['mais', 'inicio', '#mais'], ['casamento', 'inicio', '#menu [data-cfg]'], ['acesso', 'inicio', '#convidar'], ['instalar', 'inicio', '#instalar'], ['avisos', 'inicio', '#avisos'],
   ['nova tarefa', 'tarefas', '#mais', '#dlg [data-novo=tarefas]'], ['tarefa', 'tarefas', '#l-tarefas [data-abre="tarefas/t1"]', '[data-det]'], ['tarefa outro', 'tarefas', '#l-tarefas [data-abre="tarefas/t2"]', '[data-det]'], ['tarefa simples', 'tarefas', '#l-tarefas [data-abre="tarefas/t4"]'], ['tarefa feita', 'tarefas', '#l-tarefas [data-abre="tarefas/t3"]'],
   ['novo orçamento', 'orcamentos', '#orcamentos .primeiro', 'dialog summary', '[data-mais]'], ['orçamento', 'orcamentos', '#l-orcamentos [data-abre="fornecedores/f3"]'], ['orçamento longo', 'orcamentos', '#l-orcamentos [data-abre="fornecedores/f1"]'], ['aprovar', 'orcamentos', '#l-orcamentos [data-aprova=f1]'],
   ['convidado', 'convidados', '#l-convidados [data-abre="convidados/c2"]'], ['etiqueta', 'convidados', '[data-etq=c1]'], ['colar', 'convidados', '#mais', '#dlg [data-colar]'], ['padrinho', 'padrinhos', '#mais', '#dlg [data-novo=padrinhos]'], ['arte', 'convites', '[data-abre="artes/geral"]']];
