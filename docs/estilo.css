@@ -117,3 +117,7 @@ select{-webkit-appearance:none;appearance:none;padding-right:34px;background:#ff
 .azulejos span{overflow-wrap:normal;font-size:clamp(14px,4.3vw,16px)}
 #barra [data-tab]{position:relative}#n-prazo{position:absolute;top:2px;left:calc(50% + 5px);min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--barro);color:#fff;font-size:12px;line-height:19px;font-weight:650}
 .chama{margin-top:14px;padding:14px;display:grid;gap:8px}.chama p{font-size:15px}
+#divisao{margin:18px 0}#divisao .cab{margin-bottom:6px}#divisao .chama{margin:0 0 10px}.fatia+.fatia{border-top:1px solid #ece7dc}.fatia button{display:block;width:100%;text-align:left;padding:11px 2px}.fatia .barra{margin:6px 0;height:8px}.fatia .barra i:first-child{background:var(--rio);border-radius:8px}.fatia .barra .alem:first-child{background:var(--barro)}
+.l1{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;font-variant-numeric:tabular-nums}.l1 b{font-weight:600}.l1.mudo{font-size:14px}
+.fatias{display:grid;gap:8px}.fatias label{grid-template-columns:minmax(0,1fr) 92px;align-items:center;font-size:16px}.fatias input{text-align:right}
+#toast button{flex:none;white-space:nowrap}.l1:not(.mudo){flex-wrap:nowrap}.l1:not(.mudo)>:last-child{flex:none}
