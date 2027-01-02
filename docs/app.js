@@ -9,10 +9,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const QUEM=['Os dois','Cintia','Junior'];
 const FASE=['Orçamento recebido','Contratado','Descartado','Pesquisando']; /* valores guardados no banco */
 const FN={'Orçamento recebido':'Em análise','Contratado':'Aprovado','Descartado':'Não aprovado','Pesquisando':'Sem proposta'};
-const TIPO=['Local','Cerimônia','Buffet','Bebidas','Decoração e flores','Fotografia','Vídeo','Música','Roupas','Beleza','Papelaria','Bolo e doces','Alianças','Transporte','Hospedagem','Lua de mel','Assessoria e cerimonial','Lembranças','Som e iluminação','Outro'];
-/* divisão do teto enviada pelo Junior: [item, %, tipos que caem nele]. As porcentagens podem mudar em config.divisao */
-const ITENS=[['Local',10,['Local']],['Gastronomia',18,['Buffet']],['Decoração',15,['Decoração e flores']],['Bebidas',8.5,['Bebidas']],['Sobremesas e lembranças',7,['Bolo e doces','Lembranças']],['Cerimônia',4,['Cerimônia']],['Foto e vídeo',10,['Fotografia','Vídeo']],['Audiovisual e entretenimento',8,['Música','Som e iluminação']],['Papelaria',1.5,['Papelaria']],['Noivos',8,['Roupas','Beleza','Alianças']],['Assessoria e cerimonial',5,['Assessoria e cerimonial']],['Outros e reserva',5,[]]];
-const itemDoTipo=t=>(ITENS.find(i=>i[2].includes(t))||ITENS.at(-1))[0];
+/* divisão do teto enviada pelo Junior: [item, %]. As porcentagens podem mudar em config.divisao */
+const ITENS=[['Local',10],['Gastronomia',18],['Decoração',15],['Bebidas',8.5],['Sobremesas e lembranças',7],['Cerimônia',4],['Foto e vídeo',10],['Audiovisual e entretenimento',8],['Papelaria',1.5],['Noivos',8],['Assessoria e cerimonial',5],['Outros e reserva',5]];
 /* etiquetas de prioridade: para juntar ou renomear, basta mudar aqui e ajustar os registros */
 const ETIQ=[['Indispensável','e1'],['Não acontece sem','e2'],['Vai ser legal ter lá','e3']],SEM='Sem etiqueta';
 const PEDIDO=['A pedir','Pedido feito','Aceitou','Não pode'];
@@ -24,10 +22,11 @@ const SUGESTOES=[
 ['Definir data e estilo da celebração',12,1],['Definir o teto de gastos',12,1],['Fazer a primeira lista de convidados',11,1],['Decidir como será a cerimônia e quem conduz',10,1],['Visitar e escolher o local',10,1],['Escolher padrinhos e madrinhas',9,1],
 ['Contratar buffet e bebidas',8,0],['Contratar fotografia e vídeo',8,0],['Contratar música',7,0],['Contratar decoração e flores',7,0],['Escolher a roupa da Cintia',7,0],['Reservar a data com os convidados que moram longe',6,0],['Verificar no cartório os documentos e prazos do casamento civil',6,0],
 ['Escolher a roupa do Junior',5,0],['Planejar a lua de mel',5,1],['Escolher as alianças',4,1],['Encomendar bolo e doces',4,0],['Fechar a arte dos convites',4,1],['Dar entrada no processo no cartório',3,0],['Enviar os convites',3,0],
-['Escolher as músicas da cerimônia e da festa',2,1],['Fazer a prova de cabelo e maquiagem',2,0],['Cobrar as confirmações de presença',1,0],['Fazer a última prova das roupas',1,0],['Definir a ordem do dia com os fornecedores',1,1],['Passar o número final de convidados ao buffet',.5,0]];
+['Escolher as músicas da cerimônia e da festa',2,1],['Fazer a prova de cabelo e maquiagem',2,0],['Cobrar as confirmações de presença',1,0],['Fazer a última prova das roupas',1,0],['Definir a ordem do dia com os fornecedores',1,1],['Passar o número final de convidados ao buffet',.5,0],
+['Contratar mobiliário e louças, se o local não tiver',6,0],['Encomendar as lembranças',3,0],['Contratar som e iluminação',6,0],['Encomendar os convites dos padrinhos',7,0],['Encomendar cardápio e placas',2,0],['Contratar assessoria e cerimonial',9,0],['Contratar transporte',3,0]];
 
 /* ---------- estado ---------- */
-const D={tarefas:[],fornecedores:[],convidados:[],artes:[]};
+const D={tarefas:[],gastos:[],fornecedores:[],convidados:[],artes:[]};
 let eu=null; /* quem entrou: {user_id,nome,papel} */
 let cfg={},pode=false,aba='inicio',form=null;
 const F={tarefas:'Todas',orcamentos:'Todos',convidados:'Todos',padrinhos:'Todos'};
@@ -86,22 +85,22 @@ async function apagar(col,id){const x=D[col].find(i=>i.id===id);if(!x)return;con
 
 /* ---------- pedaços de tela ---------- */
 const ordem=(a,b)=>{const p=prazo(a),q=prazo(b);return (p.d||'9999').localeCompare(q.d||'9999')||String(a.titulo).localeCompare(String(b.titulo),'pt-BR')};
-/* Orçamento e tarefa: um registro só. Vale a tarefa em que foi lançado; sem ela, o tipo decide pelo título da tarefa. */
-const ACAO=/contrat|orcament|cotar|cotac|escolher|fechar|encomendar|comprar|alugar|reservar|planejar|decidir como|prova de cabelo/;
-const PISTA=[['Local',/\b(local|espaco|sitio|salao)\b/],['Cerimônia',/\bcerimonia\b|celebrante/],['Buffet',/buffet|bufe\b|jantar|comida/],['Bebidas',/bebida|drinks/],['Decoração e flores',/decora|flor(es)?\b/],['Fotografia',/fotogra|\bfotos?\b/],['Vídeo',/video|filmagem/],['Música',/music|\bbanda\b|\bdj\b/],['Roupas',/roupa|vestido|\bterno\b|\btrajes?\b/],['Beleza',/cabelo|maqui/],['Papelaria',/convites?\b|papelaria/],['Bolo e doces',/\bbolo|\bdoces?\b/],['Alianças',/alianca/],['Transporte',/transporte|\bcarro|\bvan\b/],['Hospedagem',/hospedag|\bhotel/],['Lua de mel',/lua de mel/],['Assessoria e cerimonial',/cerimonialista|cerimonial\b|assessor/],['Lembranças',/lembranc/],['Som e iluminação',/iluminacao|\bsom\b|telao/]];
-function tiposDe(t){const s=String(t.titulo).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  if(!ACAO.test(s))return[];const forte=/contrat|orcament|cotar|cotac|fechar/.test(s),l=PISTA.filter(x=>x[1].test(s)).map(x=>x[0]);
-  if(l.includes('Música')&&!forte)return[]; /* escolher as músicas não é contratar */
-  return l.length?l:/contrat|orcament|cotar|cotac/.test(s)?['Outro']:[]}
-const presa=f=>f.tarefa&&D.tarefas.find(t=>t.id===f.tarefa);
-const orcDa=t=>D.fornecedores.filter(f=>{const p=presa(f);return p?p.id===t.id:f.tipo!=='Outro'&&tiposDe(t).includes(f.tipo)});
-function tarefaDe(f){const p=presa(f);if(p)return p;if(f.tipo==='Outro')return;const l=D.tarefas.filter(t=>tiposDe(t).includes(f.tipo));return l.length===1?l[0]:undefined}
-/* outros orçamentos que disputam a mesma contratação */
-const rivais=x=>{const t=tarefaDe(x)?.id;return x.tipo==='Outro'&&!t?[]:D.fornecedores.filter(y=>y.id!==x.id&&y.tipo===x.tipo&&tarefaDe(y)?.id===t)};
-/* todos os tipos da tarefa já têm fornecedor aprovado */
-function pronta(t){const a=orcDa(t).filter(x=>x.fase==='Contratado'),k=tiposDe(t);return a.length>0&&(k.length<2||k.every(y=>a.some(x=>x.tipo===y)))}
-function selOrc(t){if(t.feita)return'';const q=orcDa(t).length;
-  return pronta(t)?'<span class="ok">Fornecedor aprovado</span>':q?`<span class="ok">${q===1?'1 orçamento':q+' orçamentos'}</span>`:tiposDe(t).length?'<span class="ok">Inserir orçamentos</span>':''}
+/* Gasto: o elo entre Financeiro e Tarefas. Mora num item da divisão, aponta para uma tarefa e reúne os orçamentos. */
+const porOrdem=(a,b)=>n(a.ordem)-n(b.ordem)||String(a.nome).localeCompare(String(b.nome),'pt-BR');
+const itemG=g=>ITENS.some(i=>i[0]===g?.item)?g.item:ITENS.at(-1)[0];
+const gastoDe=f=>D.gastos.find(g=>g.id===f.gasto);
+const itemDe=f=>itemG(gastoDe(f));
+const gastosDa=t=>D.gastos.filter(g=>g.tarefa===t.id).sort(porOrdem);
+const tarefaDo=g=>g?.tarefa?D.tarefas.find(t=>t.id===g.tarefa):undefined;
+const orcDo=g=>D.fornecedores.filter(f=>f.gasto===g.id).sort(ordOrc);
+const aprovadosDo=g=>orcDo(g).filter(f=>f.fase==='Contratado');
+/* outros orçamentos do mesmo gasto */
+const rivais=x=>x.gasto?D.fornecedores.filter(y=>y.id!==x.id&&y.gasto===x.gasto):[];
+/* todos os gastos da tarefa já têm orçamento aprovado */
+function pronta(t){const g=gastosDa(t);return g.length>0&&g.every(x=>aprovadosDo(x).length)}
+function estado(g){const l=orcDo(g),k=l.filter(x=>x.fase!=='Descartado').length;return aprovadosDo(g).length?'Aprovado':k?(k===1?'1 orçamento':k+' orçamentos'):tarefaDo(g)?'A orçar':'Reserva'}
+function selOrc(t){const g=gastosDa(t);if(t.feita||!g.length)return'';const q=g.reduce((s,x)=>s+orcDo(x).length,0);
+  return pronta(t)?'<span class="ok">Aprovado</span>':q?`<span class="ok">${q===1?'1 orçamento':q+' orçamentos'}</span>`:'<span class="ok">A orçar</span>'}
 function liTarefa(t){const p=prazo(t),k=p.d&&!p.ja?dist(p.d):null;
   const quando=t.feita?'':p.ja?'<span class="tarde">O quanto antes</span>':k===null?'':k<0?`<span class="tarde">Atrasada, era ${curta(p.d)}</span>`:k===0?'<span class="tarde">Hoje</span>':`<span>Até ${curta(p.d)}</span>`;
   return `<li class="it ${t.feita?'feita':''}"><button class="marca" role="checkbox" aria-checked="${!!t.feita}" aria-label="Concluir: ${esc(t.titulo)}" data-feita="${esc(t.id)}"><i></i></button>
@@ -129,7 +128,7 @@ function vInicio(){
   $('h-passos').innerHTML=ab.filter(t=>!t.decisao).slice(0,5).map(liTarefa).join('')||nada('Nenhuma tarefa aberta.');
   $('h-decidir').innerHTML=ab.filter(t=>t.decisao).slice(0,5).map(liTarefa).join('')||nada('Nenhuma decisão pendente. Marque "decidir juntos" em uma tarefa para ela aparecer aqui.');
   const c=contas();
-  $('h-pagar').innerHTML=c.abertos.slice(0,4).map(({f,p})=>`<li class="it"><button class="corpo" data-abre="fornecedores/${esc(f.id)}"><span class="nome">${esc(f.nome||f.tipo)}</span><span class="meta">${vence(p)}</span></button><span class="val">${rs(p.valor)}</span></li>`).join('');
+  $('h-pagar').innerHTML=c.abertos.slice(0,4).map(({f,p})=>`<li class="it"><button class="corpo" data-abre="fornecedores/${esc(f.id)}"><span class="nome">${esc(f.nome)}</span><span class="meta">${vence(p)}</span></button><span class="val">${rs(p.valor)}</span></li>`).join('');
   $('b-pagar').hidden=!c.abertos.length;
   const G=D.convidados,P=G.filter(g=>g.padrinho),sm=x=>soma(G.filter(g=>g.convite===x)),pq=x=>P.filter(g=>g.pedido===x).length;
   const et=k=>D.artes.find(a=>a.id===k)?.fase||'';
@@ -155,68 +154,78 @@ function vTarefas(){
 }
 const mudaFase=(id,fase)=>gravar('fornecedores',id,'update',{fase});
 const ordOrc=(a,b)=>FASE.indexOf(a.fase)-FASE.indexOf(b.fase)||(n(a.valor)||1e12)-(n(b.valor)||1e12);
-function liOrc(x,comTipo){const vivo=y=>y.fase!=='Descartado'&&n(y.valor)>0,o=rivais(x).filter(vivo);
-  return `<li class="orc"><div class="it"><button type="button" class="corpo" data-abre="fornecedores/${esc(x.id)}"><span class="nome">${esc(x.nome)}</span><span class="meta">${comTipo?`<span>${esc(x.tipo)}</span>`:''}${x.contato?`<span>${esc(x.contato)}</span>`:''}${o.length&&vivo(x)&&o.every(y=>n(y.valor)>=n(x.valor))?'<span class="ok">Menor valor</span>':''}</span>${x.obs?`<span class="desc">${esc(x.obs)}</span>`:''}</button><span class="val"><b>${n(x.valor)?rs(x.valor):'Sem valor'}</b><span class="selo ${x.fase==='Contratado'?'ok':x.fase==='Descartado'?'tarde':''}">${FN[x.fase]}</span></span></div>${x.fase==='Orçamento recebido'||x.fase==='Pesquisando'?`<div class="decide"><button type="button" class="sec" data-recusa="${esc(x.id)}">Não aprovar</button><button type="button" class="pri" data-aprova="${esc(x.id)}">Aprovar</button></div>`:''}</li>`}
-/* espaço de orçamentos dentro da tarefa */
-function listaOrc(t){const l=orcDa(t).sort(ordOrc);
-  return l.length?`<ul class="cartao">${l.map(x=>liOrc(x,tiposDe(t).length>1)).join('')}</ul>${pronta(t)&&!t.feita?`<div class="conclui"><p>Fornecedor aprovado. A tarefa pode ser concluída.</p><button type="button" class="sec" data-conclui="${esc(t.id)}">Concluir tarefa</button></div>`:''}`:'<p class="mudo">Nenhum orçamento ainda.</p>'}
-function blocoOrc(t,abrir){const k=tiposDe(t);
-  if(!abrir&&!k.length&&!orcDa(t).length)return'<div><button type="button" class="link" data-bloco>Inserir orçamento nesta tarefa</button></div>';
-  return `<section class="orcs" aria-label="Orçamentos"><h3>Orçamentos</h3><div id="orc-lista">${listaOrc(t)}</div><div class="novo-orc"><div class="dupla"><label>Fornecedor<input id="o-nome" maxlength="120" autocomplete="off"></label><label>Valor (R$)<input id="o-valor" inputmode="decimal" autocomplete="off"></label></div>${k.length===1&&k[0]!=='Outro'?'':`<label>Tipo<select id="o-tipo">${op(k.length>1?k:TIPO,k.length>1?k[0]:'Outro')}</select></label>`}<div id="o-det" hidden><label>Detalhes do orçamento<textarea id="o-obs" maxlength="4000" placeholder="O que está incluso, condições, prazo"></textarea></label></div><p id="o-erro" role="alert"></p><p id="o-ok" role="status"></p><div class="decide"><button type="button" class="sec" data-det aria-expanded="false" aria-controls="o-det">Detalhes</button><button type="button" class="pri" data-lanca>Inserir</button></div></div></section>`}
+function liOrc(x){const vivo=y=>y.fase!=='Descartado'&&n(y.valor)>0,o=rivais(x).filter(vivo);
+  return `<li class="orc"><div class="it"><button type="button" class="corpo" data-abre="fornecedores/${esc(x.id)}"><span class="nome">${esc(x.nome)}</span><span class="meta">${x.contato?`<span>${esc(x.contato)}</span>`:''}${o.length&&vivo(x)&&o.every(y=>n(y.valor)>=n(x.valor))?'<span class="ok">Menor valor</span>':''}</span>${x.obs?`<span class="desc">${esc(x.obs)}</span>`:''}</button><span class="val"><b>${n(x.valor)?rs(x.valor):'Sem valor'}</b><span class="selo ${x.fase==='Contratado'?'ok':x.fase==='Descartado'?'tarde':''}">${FN[x.fase]}</span></span></div>${x.fase==='Orçamento recebido'||x.fase==='Pesquisando'?`<div class="decide"><button type="button" class="sec" data-recusa="${esc(x.id)}">Não aprovar</button><button type="button" class="pri" data-aprova="${esc(x.id)}">Aprovar</button></div>`:''}</li>`}
+/* espaço de orçamentos: o mesmo dentro da tarefa (um ou mais gastos) e dentro do gasto */
+const aqui=()=>form.tipo==='gastos'?D.gastos.filter(g=>g.id===form.id):gastosDa({id:form.id});
+const linhas=g=>{const l=orcDo(g);return l.length?`<ul class="cartao">${l.map(liOrc).join('')}</ul>`:''};
+function listaOrc(){const gs=aqui(),soGasto=form.tipo==='gastos',t=soGasto?tarefaDo(gs[0]):D.tarefas.find(x=>x.id===form.id);if(!gs.length)return'';
+  const fim=t&&!t.feita&&pronta(t)?`<div class="conclui"><p>${soGasto?`A tarefa "${esc(t.titulo)}" pode ser concluída.`:'Tudo aprovado. A tarefa pode ser concluída.'}</p><button type="button" class="sec" data-conclui="${esc(t.id)}">Concluir tarefa</button></div>`:'';
+  if(!soGasto)return gs.map(g=>`<button type="button" class="elo" data-abre="gastos/${esc(g.id)}"><span><b>${esc(g.nome)}</b><small>${esc(itemG(g))}</small></span><span class="selo ${aprovadosDo(g).length?'ok':''}">${estado(g)}</span></button>${linhas(g)}`).join('')+fim;
+  const g=gs[0],pg=aprovadosDo(g).flatMap(f=>(f.pagamentos||[]).map((p,i)=>({f,p,i}))),solto=aprovadosDo(g).filter(f=>semParcela(f)>.004);
+  return (t?`<button type="button" class="elo" data-abre="tarefas/${esc(t.id)}"><span><small>Tarefa</small><b>${esc(t.titulo)}</b></span><span class="selo ${t.feita?'ok':''}">${t.feita?'Concluída':prazo(t).ja?'O quanto antes':prazo(t).d?'Até '+curta(prazo(t).d):'Sem prazo'}</span></button>`:'<p class="mudo">Sem tarefa ligada: é só uma reserva.</p>')+(linhas(g)||'<p class="mudo">Nenhum orçamento ainda.</p>')+
+   (pg.length?`<h3>Pagamentos</h3><ul class="cartao">${pg.map(({f,p,i})=>`<li class="it">${p.pago?'<span class="marca" aria-hidden="true"></span>':`<button type="button" class="marca" role="checkbox" aria-checked="false" aria-label="Marcar como pago: ${esc(f.nome)}, ${rs(p.valor)}" data-paga="${esc(f.id)}/${i}"><i></i></button>`}<span class="corpo"><span class="nome">${rs(p.valor)}</span><span class="meta">${p.pago?'<span class="ok">Pago</span>':vence(p)}</span></span></li>`).join('')}</ul>`:'')+
+   solto.map(f=>`<button type="button" class="link" data-abre="fornecedores/${esc(f.id)}">Lançar pagamentos de ${esc(f.nome)}: faltam ${rs(semParcela(f))}</button>`).join('')+fim}
+function blocoOrc(){const gs=aqui();
+  if(!gs.length)return'<div><button type="button" class="link" data-gasto>Esta tarefa tem um custo</button></div>';
+  return `<section class="orcs" aria-label="Orçamentos"><h3>Orçamentos</h3><div id="orc-lista">${listaOrc()}</div><div class="novo-orc"><div class="dupla"><label>Fornecedor<input id="o-nome" maxlength="120" autocomplete="off"></label><label>Valor (R$)<input id="o-valor" inputmode="decimal" autocomplete="off"></label></div>${gs.length>1?`<label>Gasto<select id="o-gasto">${gs.map(g=>`<option value="${esc(g.id)}">${esc(g.nome)}</option>`).join('')}</select></label>`:''}<div id="o-det" hidden><label>Detalhes do orçamento<textarea id="o-obs" maxlength="4000" placeholder="O que está incluso, condições, prazo"></textarea></label></div><p id="o-erro" role="alert"></p><p id="o-ok" role="status"></p><div class="decide"><button type="button" class="sec" data-det aria-expanded="false" aria-controls="o-det">Detalhes</button><button type="button" class="pri" data-lanca>Inserir</button></div></div></section>`}
 const oCampos=['o-nome','o-valor','o-obs'];
 async function lanca(){const bt=$('form').querySelector('[data-lanca]'),f=form;if(!bt||bt.disabled)return false;
   const [nome,vt,obs]=oCampos.map(i=>$(i).value.trim()),valor=lerValor(vt),erro=(m,i)=>{$('o-ok').textContent='';$('o-erro').textContent=m;$(i).focus();return false};$('o-erro').textContent='';
   if(!nome)return erro('Escreva o nome do fornecedor.','o-nome');if(valor===null)return erro('Confira o valor. Exemplo: 12.500,00','o-valor');
-  const t=D.tarefas.find(x=>x.id===f.id);if(!t){toast('Esta tarefa foi apagada em outro aparelho.');return false}
-  bt.disabled=true;$('toast').hidden=true;const ok=await gravar('fornecedores',novoId(),'insert',{nome,tipo:$('o-tipo')?.value||tiposDe(t)[0]||'Outro',fase:FASE[0],valor,contato:'',pagamentos:[],obs,tarefa:f.id});
+  const gasto=$('o-gasto')?.value||aqui()[0]?.id;if(!D.gastos.some(g=>g.id===gasto)){toast('Este gasto foi apagado em outro aparelho.');return false}
+  bt.disabled=true;$('toast').hidden=true;const ok=await gravar('fornecedores',novoId(),'insert',{nome,gasto,fase:FASE[0],valor,contato:'',pagamentos:[],obs});
   if(form!==f)return ok;bt.disabled=false;
   if(ok){oCampos.forEach(i=>$(i).value='');detalhes(false);$('o-ok').textContent=nome+' entrou aqui e na aba Orçamentos.'}return ok}
 function detalhes(ab){$('o-det').hidden=!ab;$('form').querySelector('[data-det]').setAttribute('aria-expanded',ab)}
-/* sair da tarefa para outra folha guarda o que foi digitado; ao fechar, a tarefa volta */
-function sai(){if(form?.tipo!=='tarefas'||!form.id)return null;const o=cru(),dif={};for(const k in o)if(o[k]!==(form.antes?.[k]??''))dif[k]=o[k];
-  return{id:form.id,dif,novo:$('o-nome')&&{v:oCampos.map(i=>$(i).value),tipo:$('o-tipo')?.value,det:!$('o-det').hidden}}}
-function volta(v){const t=D.tarefas.find(x=>x.id===v.id);if(!t)return;abre('tarefas',v.id,{...t,...v.dif});
-  if(v.novo){if(!$('o-nome'))abreBloco();oCampos.forEach((i,k)=>$(i).value=v.novo.v[k]);if($('o-tipo')&&v.novo.tipo)$('o-tipo').value=v.novo.tipo;detalhes(v.novo.det)}}
-function abreBloco(){const b=$('form').querySelector('[data-bloco]');if(b)b.parentElement.outerHTML=blocoOrc(D.tarefas.find(x=>x.id===form.id),true)}
+/* sair da tarefa ou do gasto para outra folha guarda o que foi digitado; ao fechar, a folha volta */
+function sai(){if(!['tarefas','gastos'].includes(form?.tipo)||!form.id)return null;const o=cru(),dif={};for(const k in o)if(o[k]!==(form.antes?.[k]??''))dif[k]=o[k];
+  return{tipo:form.tipo,id:form.id,volta:form.volta,dif,novo:$('o-nome')&&{v:oCampos.map(i=>$(i).value),gasto:$('o-gasto')?.value,det:!$('o-det').hidden}}}
+function volta(v){const x=D[v.tipo].find(i=>i.id===v.id);if(!x)return v.volta&&volta(v.volta);abre(v.tipo,v.id,{...x,...v.dif});form.volta=v.volta;
+  if($('form').querySelector('details')&&Object.keys(v.dif).length)$('form').querySelector('details').open=true;
+  if(v.novo&&$('o-nome')){oCampos.forEach((i,k)=>$(i).value=v.novo.v[k]);if($('o-gasto')&&v.novo.gasto)$('o-gasto').value=v.novo.gasto;detalhes(v.novo.det)}}
+/* tocar em um leva ao outro; se veio de lá, apenas volta */
+function salta(tipo,id,rasc){const v=sai(),w=form?.volta;
+  if(v&&w&&w.tipo===tipo&&w.id===id&&!Object.keys(v.dif).length&&!v.novo?.v.some(x=>x.trim()))return $('dlg').close();
+  abre(tipo,id,rasc);if(form&&v)form.volta=v}
+const semVerbo=t=>{const s=String(t).replace(/^(contratar|encomendar|comprar|alugar|escolher|fechar)\s+((o|a|os|as)\s+)?/i,'');return s.charAt(0).toUpperCase()+s.slice(1)};
 async function conclui(id){let dif={};
   if(form?.tipo==='tarefas'){if($('o-nome')&&oCampos.some(i=>$(i).value.trim())&&!await lanca())return;dif=sai()?.dif||{};if(dif.titulo==='')return $('erro').textContent='Escreva a tarefa.'}
   if(await gravar('tarefas',id,'update',{...dif,feita:true,feita_em:new Date().toISOString()})){$('dlg').close();toast('Tarefa concluída.','Desfazer',()=>gravar('tarefas',id,'update',{feita:false,feita_em:null}))}}
 function vOrcamentos(){
   const L=D.fornecedores,f=F.orcamentos,q=x=>L.filter(y=>y.fase===x).length;
   chips('f-orcamentos',[['Todos',L.length],...FASE.map(x=>[FN[x],q(x)])]);
-  const v=L.filter(x=>f==='Todos'||FN[x.fase]===f),tipos=[...new Set(v.map(x=>x.tipo))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
-  $('l-orcamentos').innerHTML=tipos.map(t=>{
-    return `<p class="grupo">${esc(t)}</p><ul class="cartao">${v.filter(x=>x.tipo===t).sort(ordOrc).map(x=>liOrc(x)).join('')}</ul>`}).join('')||
-    (L.length?vazio('lirio','Nada neste filtro.'):vazio('cachoeira','Lancem cada orçamento que receberem. Ao aprovar um, ele entra sozinho na planilha financeira.','<button class="pri" data-novo="fornecedores">Lançar orçamento</button>'));
+  const v=L.filter(x=>f==='Todos'||FN[x.fase]===f),gr=[...new Set(v.map(x=>gastoDe(x)?.id||''))].map(id=>D.gastos.find(g=>g.id===id)).sort((a,b)=>!a?1:!b?-1:porOrdem(a,b));
+  $('l-orcamentos').innerHTML=gr.map(g=>`<p class="grupo">${g?esc(g.nome)+(itemG(g)===g.nome?'':', em '+esc(itemG(g))):'Sem gasto definido'}</p><ul class="cartao">${v.filter(x=>gastoDe(x)===g).sort(ordOrc).map(liOrc).join('')}</ul>`).join('')||
+    (L.length?vazio('lirio','Nada neste filtro.'):vazio('cachoeira','Lancem cada orçamento que receberem. Ao aprovar um, o valor desconta do item dele no Financeiro.','<button class="pri" data-novo="fornecedores">Lançar orçamento</button>'));
 }
 async function aprova(id){const x=D.fornecedores.find(i=>i.id===id);if(!x)return;
-  if(!n(x.valor)){const v=sai();abre('fornecedores',id);form.volta=v;$('erro').textContent='Informe o valor antes de aprovar.';return}
-  const antes=x.fase,nome=x.nome,tipo=x.tipo;if(!await mudaFase(id,'Contratado'))return;
+  if(!n(x.valor)){const v=sai();abre('fornecedores',id);if(v)form.volta=v;$('erro').textContent='Informe o valor antes de aprovar.';return}
+  const antes=x.fase,nome=x.nome,gasto=gastoDe(x);if(!await mudaFase(id,'Contratado'))return;
   const o=rivais(D.fornecedores.find(i=>i.id===id)||x).filter(i=>i.fase==='Orçamento recebido'||i.fase==='Pesquisando'),v=sai();
   /* dentro da tarefa a sugestão de concluir já aparece; fora dela, pergunta. Nunca conclui sozinho. */
-  const onde=cabe(D.fornecedores.find(i=>i.id===id)||x),t=!v&&tarefaDe(x),pergunta=()=>{if(!t||t.feita||!pronta(t))return false;
+  const onde=cabe(D.fornecedores.find(i=>i.id===id)||x),t=!v&&tarefaDo(gasto),pergunta=()=>{if(!t||t.feita||!pronta(t))return false;
     folha('Orçamento aprovado',`<p>${esc(nome)} já está no Financeiro.${esc(onde)} A tarefa "${esc(t.titulo)}" pode ser concluída.</p><button type="button" class="pri" data-conclui="${esc(t.id)}">Concluir tarefa</button>`);$('form').querySelector('[data-fecha]').textContent='Ainda não';return true};
   if(!o.length){if(!pergunta())toast(nome+' aprovado.'+onde,'Desfazer',()=>mudaFase(id,antes));return}
-  folha('Orçamento aprovado',`<p>${esc(nome)} já está no Financeiro.${esc(onde)} ${o.length===1?'Há mais 1 orçamento':'Há mais '+o.length+' orçamentos'} de ${esc(tipo.toLowerCase())} em aberto. ${o.length===1?'Marcar como não aprovado?':'Marcar todos como não aprovados?'}</p><ul class="cartao">${o.map(i=>`<li class="it"><span class="corpo">${esc(i.nome)}</span><span class="val">${n(i.valor)?rs(i.valor):'Sem valor'}</span></li>`).join('')}</ul><button type="button" class="pri" id="recusa-resto">Marcar como não ${o.length===1?'aprovado':'aprovados'}</button>`);
+  folha('Orçamento aprovado',`<p>${esc(nome)} já está no Financeiro.${esc(onde)} ${o.length===1?'Há mais 1 orçamento':'Há mais '+o.length+' orçamentos'} de ${esc(gasto.nome.toLowerCase())} em aberto. ${o.length===1?'Marcar como não aprovado?':'Marcar todos como não aprovados?'}</p><ul class="cartao">${o.map(i=>`<li class="it"><span class="corpo">${esc(i.nome)}</span><span class="val">${n(i.valor)?rs(i.valor):'Sem valor'}</span></li>`).join('')}</ul><button type="button" class="pri" id="recusa-resto">Marcar como não ${o.length===1?'aprovado':'aprovados'}</button>`);
   form.volta=v;$('form').querySelector('[data-fecha]').textContent='Deixar em aberto';
   $('recusa-resto').onclick=async e=>{e.target.disabled=true;for(const i of o)if(!await mudaFase(i.id,'Descartado')){e.target.disabled=false;return}if(!pergunta())$('dlg').close()}}
 async function recusa(id){const x=D.fornecedores.find(i=>i.id===id);if(!x)return;const antes=x.fase;
   if(await mudaFase(id,'Descartado'))toast(x.nome+' não aprovado.','Desfazer',()=>mudaFase(id,antes))}
 
 /* ---------- divisão do orçamento ---------- */
-const itemDe=f=>ITENS.some(i=>i[0]===f.item)?f.item:itemDoTipo(f.tipo);
 const fatia=i=>n((cfg.divisao||{})[i[0]]??i[1]);
 const pct=v=>n(v).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
 function conta1(i){const l=D.fornecedores.filter(f=>itemDe(f)===i[0]),ap=l.filter(f=>f.fase==='Contratado').reduce((t,f)=>t+n(f.valor),0),prev=Math.round(n(cfg.teto)*fatia(i))/100;
-  return{l,ap,prev,sobra:prev-ap,analise:l.filter(f=>f.fase==='Orçamento recebido').length}}
+  return{ap,prev,sobra:prev-ap}}
 /* frase para o momento da aprovação */
 function cabe(f){const i=ITENS.find(x=>x[0]===itemDe(f)),c=conta1(i);
   return ` Entrou em ${i[0]}${!n(cfg.teto)?'':c.sobra<-.004?`, que passou ${rs(-c.sobra)} do previsto`:`, que ainda tem ${rs(c.sobra)}`}.`}
+function liGasto(g){const a=aprovadosDo(g),v=a.reduce((s,f)=>s+n(f.valor),0),pg=a.reduce((s,f)=>s+pagos(f),0),pr=a.flatMap(f=>f.pagamentos||[]).filter(p=>!p.pago&&valida(p.vence)).sort((x,y)=>x.vence.localeCompare(y.vence))[0];
+  return `<li class="it"><button class="corpo" data-abre="gastos/${esc(g.id)}"><span class="nome">${esc(g.nome)}</span>${a.length?`<span class="meta"><span>${a.map(f=>esc(f.nome)).join(', ')}</span>${pg>=v-.004?'<span class="ok">Pago</span>':(pg?`<span>Pago ${rs(pg)}</span>`:'')+(pr?vence(pr):'')}</span>`:''}</button><span class="val">${a.length?`<b>${rs(v)}</b>`:''}<span class="selo ${a.length?'ok':''}">${estado(g)}</span></span></li>`}
 function vDivisao(){const teto=n(cfg.teto);
-  $('divisao').innerHTML=`<div class="cab"><h2>Divisão</h2><button class="link" data-divide>Editar porcentagens</button></div>${teto?'':'<div class="cartao chama"><p>Definam o teto de gastos para ver quanto cabe em cada item.</p><button class="pri" data-cfg>Definir teto</button></div>'}<ul class="cartao">${ITENS.map((i,k)=>{const c=conta1(i),p=c.prev?c.ap/c.prev*100:0,mais=teto&&c.sobra<-.004;
-    return `<li class="fatia"><button data-item="${k}"><span class="l1"><b>${i[0]}</b><span>${teto?rs(c.prev):pct(fatia(i))}</span></span><span class="barra" aria-hidden="true"><i class="${mais?'alem':''}" style="width:${Math.min(100,p)}%"></i></span><span class="l1 mudo"><span>${teto?pct(fatia(i))+', ':''}${c.ap?'aprovado '+rs(c.ap):'nada aprovado'}${c.analise?`, ${c.analise} em análise`:''}</span>${teto?`<span class="${mais?'tarde':''}">${mais?'Passou '+rs(-c.sobra):c.ap?'Resta '+rs(c.sobra):''}</span>`:''}</span></button></li>`}).join('')}</ul>`}
-function folhaItem(k){const i=ITENS[k],c=conta1(i);
-  folha(i[0],`<p>${pct(fatia(i))} do teto${n(cfg.teto)?`: ${rs(c.prev)} previstos, ${rs(c.ap)} aprovados.`:'.'}</p>${c.l.length?`<ul class="cartao">${c.l.sort(ordOrc).map(x=>`<li class="it"><button type="button" class="corpo" data-abre="fornecedores/${esc(x.id)}"><span class="nome">${esc(x.nome)}</span><span class="meta">${esc(x.tipo)}</span></button><span class="val"><b>${n(x.valor)?rs(x.valor):'Sem valor'}</b><br><span class="selo ${x.fase==='Contratado'?'ok':x.fase==='Descartado'?'tarde':''}">${FN[x.fase]}</span></span></li>`).join('')}</ul>`:'<p class="mudo">Nenhum orçamento neste item ainda.</p>'}<p class="mudo">${i[2].length?'Entram aqui: '+i[2].join(', ').toLowerCase()+'.':'Entra aqui o que não cabe nos outros itens, como transporte, hospedagem e lua de mel.'} Para mudar um orçamento de item, abra ele e troque em Detalhes.</p>`)}
+  $('divisao').innerHTML=`<div class="cab"><button class="link" data-novo="gastos">Adicionar gasto</button><button class="link" data-divide>Editar porcentagens</button></div>${teto?'':'<div class="cartao chama"><p>Definam o teto de gastos para ver quanto cabe em cada item.</p><button class="pri" data-cfg>Definir teto</button></div>'}${ITENS.map(i=>{const c=conta1(i),p=c.prev?c.ap/c.prev*100:0,mais=teto&&c.sobra<-.004,gs=D.gastos.filter(g=>itemG(g)===i[0]).sort(porOrdem);
+    return `<section class="cartao fatia"><div class="l1"><h3>${i[0]}</h3><b>${teto?rs(c.prev):pct(fatia(i))}</b></div><div class="barra" aria-hidden="true"><i class="${mais?'alem':''}" style="width:${Math.min(100,p)}%"></i></div><p class="l1 mudo"><span>${teto?pct(fatia(i)):''}${c.ap?(teto?', ':'')+'aprovado '+rs(c.ap):''}</span>${teto?`<span class="${mais?'tarde':''}">${mais?'Passou '+rs(-c.sobra):c.ap?'Resta '+rs(c.sobra):''}</span>`:''}</p>${gs.length?`<ul>${gs.map(liGasto).join('')}</ul>`:''}</section>`}).join('')}`}
 function editaDivisao(){folha('Porcentagens',`<div class="fatias">${ITENS.map((i,k)=>`<label><span>${i[0]}</span><input data-pct="${k}" inputmode="decimal" aria-label="${i[0]}, em porcentagem" value="${pct(fatia(i)).slice(0,-1)}"></label>`).join('')}</div><p id="pct-soma" role="status"></p><p id="erro" role="alert"></p>`);
   const ins=[...$('form').querySelectorAll('[data-pct]')],le=()=>ins.map(x=>lerValor(x.value)),soma=()=>{const v=le(),t=Math.round(v.reduce((a,b)=>a+n(b),0)*100)/100,bom=!v.includes(null)&&t===100;
     $('pct-soma').textContent=v.includes(null)?'Confira os números. Exemplo: 8,5':bom?'Soma: 100%':`Soma: ${pct(t)}. ${t<100?'Faltam '+pct(100-t):'Sobram '+pct(t-100)}.`;$('pct-soma').className=bom?'ok':'tarde';return bom};
@@ -226,22 +235,13 @@ function editaDivisao(){folha('Porcentagens',`<div class="fatias">${ITENS.map((i
     if(await gravar('config','casamento','update',{divisao:Object.fromEntries(ITENS.map((i,k)=>[i[0],v[k]]))}))$('dlg').close();else b.disabled=false}}
 
 /* ---------- financeiro ---------- */
-const aprovados=()=>D.fornecedores.filter(x=>x.fase==='Contratado').sort((a,b)=>String(a.tipo).localeCompare(String(b.tipo),'pt-BR')||String(a.nome).localeCompare(String(b.nome),'pt-BR'));
 const semParcela=x=>Math.max(0,n(x.valor)-(x.pagamentos||[]).reduce((t,p)=>t+n(p.valor),0));
 function vFinanceiro(){
-  const c=contas(),L=aprovados(),base=Math.max(c.teto,c.total)||1;
+  const c=contas(),base=Math.max(c.teto,c.total)||1;
   $('resumo').innerHTML=`<div class="nums dois">${nums([['Teto',c.teto?rs(c.teto):'A definir'],['Aprovado',rs(c.total)],['Pago',rs(c.pago)],['Falta pagar',rs(c.falta)]])}</div>
    <div class="barra" aria-hidden="true"><i style="width:${Math.min(100,c.pago/base*100)}%"></i><i style="width:${c.falta/base*100}%"></i></div>
    <div class="cab"><span class="${c.teto&&c.total>c.teto?'tarde':'mudo'}">${!c.teto?'Definam um teto para saber quanto ainda cabe.':c.total>c.teto?`O aprovado passou ${rs(c.total-c.teto)} do teto.`:`Ainda cabem ${rs(c.teto-c.total)}.`}</span><button class="link" data-cfg>${c.teto?'Editar teto':'Definir teto'}</button></div>`;
-  vDivisao();$('baixar').hidden=!L.length;
-  if(!L.length)return $('planilha').innerHTML=vazio('pedra','A planilha se monta sozinha com os orçamentos aprovados.','<button class="pri" data-tab="orcamentos">Ver orçamentos</button>');
-  const meses={};c.abertos.forEach(o=>{const k=valida(o.p.vence)?o.p.vence.slice(0,7):'9';(meses[k]??=[]).push(o)});
-  const solto=L.filter(x=>semParcela(x)>.004);
-  $('planilha').innerHTML=`<h2>Planilha</h2><div class="folha"><table><thead><tr><th>Fornecedor</th><th>Tipo</th><th>Aprovado</th><th>Pago</th><th>Falta</th><th>Próximo venc.</th></tr></thead><tbody>${L.map(x=>{const pr=(x.pagamentos||[]).filter(p=>!p.pago&&valida(p.vence)).map(p=>p.vence).sort()[0];
-    return `<tr><th scope="row"><button data-abre="fornecedores/${esc(x.id)}">${esc(x.nome)}</button></th><td>${esc(x.tipo)}</td><td>${rs(x.valor)}</td><td>${rs(pagos(x))}</td><td>${rs(Math.max(0,n(x.valor)-pagos(x)))}</td><td class="${pr&&dist(pr)<0?'tarde':''}">${pr?curta(pr):n(x.valor)-pagos(x)>.004?'Sem data':'Quitado'}</td></tr>`}).join('')}</tbody><tfoot><tr><th scope="row">Total</th><td></td><td>${rs(c.total)}</td><td>${rs(c.pago)}</td><td>${rs(c.falta)}</td><td></td></tr></tfoot></table></div>
-   ${solto.length?`<h2>Sem parcela lançada</h2><ul class="cartao">${solto.map(x=>`<li class="it"><button class="corpo" data-abre="fornecedores/${esc(x.id)}"><span class="nome">${esc(x.nome)}</span><span class="meta">Toque para lançar os pagamentos</span></button><span class="val">${rs(semParcela(x))}</span></li>`).join('')}</ul>`:''}
-   ${c.abertos.length?'<h2>A pagar</h2>':''}${Object.keys(meses).sort().map(k=>`<p class="grupo">${k==='9'?'Sem data':dia(k+'-01').toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}: ${rs(meses[k].reduce((t,o)=>t+n(o.p.valor),0))}</p><ul class="cartao">${meses[k].map(({f,p,i})=>`<li class="it"><button class="marca" role="checkbox" aria-checked="false" aria-label="Marcar como pago: ${esc(f.nome)}, ${rs(p.valor)}" data-paga="${esc(f.id)}/${i}"><i></i></button><button class="corpo" data-abre="fornecedores/${esc(f.id)}"><span class="nome">${esc(f.nome)}</span><span class="meta">${vence(p)}</span></button><span class="val">${rs(p.valor)}</span></li>`).join('')}</ul>`).join('')}`;
-}
+  vDivisao()}
 async function paga(ref){const[id,i]=ref.split('/'),igual=JSON.stringify(D.fornecedores.find(x=>x.id===id)?.pagamentos?.[i]);
   try{await puxa('fornecedores')}catch{return toast('Sem conexão. Nada foi salvo.')}
   const x=D.fornecedores.find(y=>y.id===id),l=x&&JSON.parse(JSON.stringify(x.pagamentos||[]));
@@ -249,7 +249,11 @@ async function paga(ref){const[id,i]=ref.split('/'),igual=JSON.stringify(D.forne
   l[i].pago=true;if(await gravar('fornecedores',id,'update',{pagamentos:l}))toast('Pagamento de '+rs(l[i].valor)+' marcado como pago.','Desfazer',()=>gravar('fornecedores',id,'update',{pagamentos:x.pagamentos}))}
 function baixa(){
   const cel=v=>{let t=String(v??'');if(/^[=+\-@\t]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'},num=v=>n(v).toFixed(2).replace('.',','),br=d=>valida(d)?d.split('-').reverse().join('/'):'';
-  const c=contas(),L=aprovados(),ln=[['Fornecedor','Tipo','Aprovado','Pago','Falta pagar','Contato'],...L.map(x=>[x.nome,x.tipo,num(x.valor),num(pagos(x)),num(Math.max(0,n(x.valor)-pagos(x))),x.contato]),['Total','',num(c.total),num(c.pago),num(c.falta),''],[],['Pagamentos'],['Fornecedor','Tipo','Valor','Vencimento','Situação'],...L.flatMap(x=>(x.pagamentos||[]).map(p=>[x.nome,x.tipo,num(p.valor),br(p.vence),p.pago?'Pago':'A pagar'])),[],['Divisão do orçamento'],['Item','Porcentagem','Previsto','Aprovado','Resta'],...ITENS.map(i=>{const d=conta1(i);return[i[0],num(fatia(i)),num(d.prev),num(d.ap),num(d.sobra)]})];
+  const c=contas(),gs=ITENS.flatMap(i=>D.gastos.filter(g=>itemG(g)===i[0]).sort(porOrdem)),L=gs.flatMap(aprovadosDo),solto=D.fornecedores.filter(f=>f.fase==='Contratado'&&!gastoDe(f)),
+    linha=(g,f)=>[g?itemG(g):ITENS.at(-1)[0],g?.nome||'Sem gasto definido',f?'Aprovado':estado(g),f?.nome||'',f?num(f.valor):'',f?num(pagos(f)):'',f?num(Math.max(0,n(f.valor)-pagos(f))):'',tarefaDo(g)?.titulo||''];
+  const ln=[['Item','Porcentagem','Previsto','Aprovado','Resta'],...ITENS.map(i=>{const d=conta1(i);return[i[0],num(fatia(i)),num(d.prev),num(d.ap),num(d.sobra)]}),[],
+    ['Item','Gasto','Situação','Fornecedor','Aprovado','Pago','Falta pagar','Tarefa'],...gs.flatMap(g=>{const a=aprovadosDo(g);return a.length?a.map(f=>linha(g,f)):[linha(g)]}),...solto.map(f=>linha(null,f)),['Total','','','',num(c.total),num(c.pago),num(c.falta),''],[],
+    ['Pagamentos'],['Fornecedor','Gasto','Valor','Vencimento','Situação'],...[...L,...solto].flatMap(x=>(x.pagamentos||[]).map(p=>[x.nome,gastoDe(x)?.nome||'',num(p.valor),br(p.vence),p.pago?'Pago':'A pagar']))];
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+ln.map(l=>l.map(cel).join(';')).join('\r\n')],{type:'text/csv'}));a.download='financeiro-casamento-'+hoje()+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
 $('baixar').onclick=baixa;
 function vConvidados(){
@@ -303,7 +307,7 @@ function contaPrazo(){if(!eu||!pode)return;const k=D.tarefas.filter(noPrazo).len
   (k?navigator.setAppBadge?.(k):navigator.clearAppBadge?.())?.catch?.(()=>{})}
 function pinta(){if(pend)return;pend=requestAnimationFrame(()=>{pend=0;
   const a=document.activeElement,ch=a&&['data-feita','data-final','data-etq','data-abre','data-filtro'].find(x=>a.hasAttribute?.(x)),val=ch&&a.getAttribute(ch);
-  V[aba]();contaMenu();contaPrazo();if(form?.tipo==='tarefas'&&$('orc-lista')){const t=D.tarefas.find(x=>x.id===form.id);if(t)$('orc-lista').innerHTML=listaOrc(t)}if(ch)[...document.querySelectorAll(`#${aba} [${ch}]`)].find(x=>x.getAttribute(ch)===val)?.focus({preventScroll:true})})}
+  V[aba]();contaMenu();contaPrazo();if(form&&$('orc-lista'))$('orc-lista').innerHTML=listaOrc();if(ch)[...document.querySelectorAll(`#${aba} [${ch}]`)].find(x=>x.getAttribute(ch)===val)?.focus({preventScroll:true})})}
 function vai(t,sobe=true){aba=TABS.includes(t)?t:'inicio';TABS.forEach(x=>$(x).hidden=x!==aba);fechaMenu();
   $('titulo').textContent=TITULO[aba];
   document.querySelectorAll('#menu [data-tab],#barra [data-tab]').forEach(b=>b.dataset.tab===aba?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
@@ -319,7 +323,7 @@ let toqueX=null;$('menu').addEventListener('touchstart',e=>toqueX=e.touches[0].c
 $('menu').addEventListener('touchend',e=>{if(toqueX!==null&&toqueX-e.changedTouches[0].clientX>60)fechaMenu();toqueX=null},{passive:true});
 /* folha do botão de adicionar */
 function folha(titulo,html){form={tipo:'folha'};$('form').innerHTML=`<h2 id="dlg-t">${titulo}</h2>${html}<div class="acoes"><button type="button" class="sec" data-fecha>Fechar</button></div>`;if(!$('dlg').open)$('dlg').showModal()}
-const OPC=[['convidados','Convidado','data-novo="convidados"'],['padrinhos','Padrinho ou madrinha','data-novo="padrinhos"'],['colar','Colar vários nomes','data-colar'],['tarefas','Tarefa','data-novo="tarefas"'],['orcamentos','Orçamento','data-novo="fornecedores"']];
+const OPC=[['convidados','Convidado','data-novo="convidados"'],['padrinhos','Padrinho ou madrinha','data-novo="padrinhos"'],['colar','Colar vários nomes','data-colar'],['tarefas','Tarefa','data-novo="tarefas"'],['orcamentos','Orçamento','data-novo="fornecedores"'],['financeiro','Gasto','data-novo="gastos"']];
 $('mais').onclick=()=>folha('Adicionar',`<div class="opcoes">${OPC.map(([i,t,a])=>`<button type="button" ${a}>${ic(i)}${t}</button>`).join('')}</div>`);
 $('instalar').onclick=()=>{fechaMenu();folha('Instalar no celular','<ol class="passo"><li>No iPhone, abra este endereço no Safari. No Android, no Chrome.</li><li>Toque em Compartilhar no iPhone, ou no menu de três pontos no Android.</li><li>Escolha "Adicionar à Tela de Início".</li></ol><p class="mudo">O app passa a abrir em tela cheia, com o símbolo de vocês como ícone.</p>')};
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('instalar').hidden=true;
@@ -329,18 +333,20 @@ addEventListener('hashchange',()=>vai(location.hash.slice(1)));
 const op=(l,v)=>l.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
 const pagLinha=(p={})=>`<div class="pag"><label>Valor<input name="p-valor" inputmode="decimal" value="${esc(p.txt??campo(p.valor))}"></label><label>Vencimento<input name="p-vence" type="date" value="${esc(p.vence)}"></label><label class="caixa"><input name="p-pago" type="checkbox"${p.pago?' checked':''}>Pago</label><button type="button" class="link" data-tira aria-label="Remover pagamento">Tirar</button></div>`;
 const CAMPOS={
- tarefas:x=>`<label>Tarefa<input name="titulo" maxlength="200" value="${esc(x.titulo)}"></label><div class="dupla"><label>Quem cuida<select name="quem">${op(QUEM,x.quem||'Os dois')}</select></label><label>Prazo<input name="prazo" type="date" value="${esc(x.prazo)}"></label></div>${x.prazo?`<p class="mudo">Aviso ${!x.quem||x.quem==='Os dois'?'para os dois':'só para '+esc(x.quem)}: 3 dias antes, na véspera, no dia e se passar do prazo.</p>`:''}${x.meses&&!x.prazo?`<p class="mudo">${valida(cfg.data)?`Prazo sugerido: ${curta(prazo(x).d)} (para receber avisos, preencha a data)`:'O prazo sugerido aparece quando a data do casamento for definida.'}</p>`:''}${x.id?blocoOrc(x):''}<label class="caixa"><input name="decisao" type="checkbox"${x.decisao?' checked':''}>Precisamos decidir juntos</label><label>Observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
- fornecedores:x=>`<label>Fornecedor<input name="nome" maxlength="120" value="${esc(x.nome)}"></label><div class="dupla"><label>Valor total (R$)<input name="valor" inputmode="decimal" value="${esc(x.valorTxt??campo(x.valor))}"></label><label>Tipo<select name="tipo">${op(TIPO,x.tipo||'Local')}</select></label></div><details class="mais"${x.id?' open':''}><summary>Detalhes</summary><div><label>Detalhes do orçamento<textarea name="obs" maxlength="4000" placeholder="O que está incluso, condições, prazo">${esc(x.obs)}</textarea></label><div class="dupla"><label>Situação<select name="fase">${FASE.map(k=>`<option value="${k}"${k===(x.fase||FASE[0])?' selected':''}>${FN[k]}</option>`).join('')}</select></label><label>Contato<input name="contato" maxlength="200" placeholder="Telefone ou Instagram" value="${esc(x.contato)}"></label></div><label>Tarefa<select name="tarefa"><option value="">Ligar pelo tipo</option>${D.tarefas.filter(t=>t.id===x.tarefa||tiposDe(t).length).sort(ordem).map(t=>`<option value="${esc(t.id)}"${t.id===x.tarefa?' selected':''}>${esc(t.titulo)}</option>`).join('')}</select></label><label>Item da divisão<select name="item"><option value="">Pelo tipo</option>${op(ITENS.map(i=>i[0]),x.item)}</select></label><div><p style="font-size:15px;margin-bottom:6px">Pagamentos</p><div id="pags">${(x.pagamentos||[]).map(pagLinha).join('')}</div><button type="button" class="sec" data-mais>Adicionar pagamento</button></div></div></details>`,
+ tarefas:x=>`<label>Tarefa<input name="titulo" maxlength="200" value="${esc(x.titulo)}"></label><div class="dupla"><label>Quem cuida<select name="quem">${op(QUEM,x.quem||'Os dois')}</select></label><label>Prazo<input name="prazo" type="date" value="${esc(x.prazo)}"></label></div>${x.prazo?`<p class="mudo">Aviso ${!x.quem||x.quem==='Os dois'?'para os dois':'só para '+esc(x.quem)}: 3 dias antes, na véspera, no dia e se passar do prazo.</p>`:''}${x.meses&&!x.prazo?`<p class="mudo">${valida(cfg.data)?`Prazo sugerido: ${curta(prazo(x).d)} (para receber avisos, preencha a data)`:'O prazo sugerido aparece quando a data do casamento for definida.'}</p>`:''}${x.id?blocoOrc():''}<label class="caixa"><input name="decisao" type="checkbox"${x.decisao?' checked':''}>Precisamos decidir juntos</label><label>Observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
+ fornecedores:x=>`<label>Fornecedor<input name="nome" maxlength="120" value="${esc(x.nome)}"></label><div class="dupla"><label>Valor total (R$)<input name="valor" inputmode="decimal" value="${esc(x.valorTxt??campo(x.valor))}"></label><label>Gasto<select name="gasto">${gastoDe(x)?'':'<option value="">Escolha</option>'}${ITENS.map(i=>{const l=D.gastos.filter(g=>itemG(g)===i[0]).sort(porOrdem);return l.length?`<optgroup label="${i[0]}">${l.map(g=>`<option value="${esc(g.id)}"${g.id===x.gasto?' selected':''}>${esc(g.nome)}</option>`).join('')}</optgroup>`:''}).join('')}</select></label></div><details class="mais"${x.id?' open':''}><summary>Detalhes</summary><div><label>Detalhes do orçamento<textarea name="obs" maxlength="4000" placeholder="O que está incluso, condições, prazo">${esc(x.obs)}</textarea></label><div class="dupla"><label>Situação<select name="fase">${FASE.map(k=>`<option value="${k}"${k===(x.fase||FASE[0])?' selected':''}>${FN[k]}</option>`).join('')}</select></label><label>Contato<input name="contato" maxlength="200" placeholder="Telefone ou Instagram" value="${esc(x.contato)}"></label></div><div><p style="font-size:15px;margin-bottom:6px">Pagamentos</p><div id="pags">${(x.pagamentos||[]).map(pagLinha).join('')}</div><button type="button" class="sec" data-mais>Adicionar pagamento</button></div></div></details>`,
+ gastos:x=>{const t=tarefaDo(x),f=`<label>Gasto<input name="nome" maxlength="120" value="${esc(x.nome)}"></label><label>Item do Financeiro<select name="item">${op(ITENS.map(i=>i[0]),x.item||ITENS.at(-1)[0])}</select></label><label>Tarefa<select name="tarefa">${t||x.id?'':'<option value="nova">Criar uma tarefa para ele</option>'}<option value=""${x.id&&!t?' selected':''}>Sem tarefa, só reserva</option>${D.tarefas.filter(y=>!y.feita||y===t).sort(ordem).map(y=>`<option value="${esc(y.id)}"${y===t?' selected':''}>${esc(y.titulo)}</option>`).join('')}</select></label>`;
+  return x.id?`${blocoOrc()}<details class="mais"><summary>Editar gasto</summary><div>${f}</div></details>`:f},
  convidados:x=>`<label>Nome<input name="nome" maxlength="160" placeholder="Pessoa, casal ou família" value="${esc(x.nome)}"></label><div class="dupla"><label>Quantas pessoas<input name="pessoas" type="number" min="1" max="50" value="${esc(x.pessoas??1)}"></label><label>Etiqueta<select name="etiqueta"><option value="">${SEM}</option>${op(ETIQ.map(e=>e[0]),x.etiqueta)}</select></label><label class="caixa"><input name="na_final" type="checkbox"${x.na_final?' checked':''}>Na lista final</label><label>Convite<select name="convite">${op(CONVITE,x.convite||'A convidar')}</select></label><label class="caixa"><input name="padrinho" type="checkbox"${x.padrinho?' checked':''}>É padrinho ou madrinha</label><label class="so-padrinho">Pedido<select name="pedido">${op(PEDIDO,x.pedido||'A pedir')}</select></label><label>De quem é<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><label>Telefone<input name="fone" type="tel" maxlength="40" value="${esc(x.fone)}"></label></div><label>Observações<textarea name="obs" maxlength="2000" placeholder="Restrição alimentar, mora longe, precisa de hospedagem">${esc(x.obs)}</textarea></label>`,
  cfg:x=>`<div class="dupla"><label>Data do casamento<input name="data" type="date" value="${esc(x.data)}"></label><label>Horário<input name="hora" type="time" value="${esc(x.hora)}"></label></div><label class="caixa"><input name="hora_certa" type="checkbox"${x.hora_certa?' checked':''}>Horário confirmado</label><label>Local<input name="local" maxlength="160" value="${esc(x.local)}"></label><label>Teto de gastos (R$)<input name="teto" inputmode="decimal" value="${esc(x.tetoTxt??campo(x.teto))}"></label>`,
  artes:x=>`<label>Etapa atual<select name="fase">${op(ETAPAS,x.fase)}</select></label><label>Entregar até<input name="prazo" type="date" value="${esc(x.prazo)}"></label><label>Link da arte<input name="link" type="url" maxlength="500" placeholder="https://" value="${esc(x.link)}"></label>${/^https:\/\//.test(x.link||'')?`<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">Abrir a arte</a>`:''}<label>Texto e observações<textarea name="obs" maxlength="4000">${esc(x.obs)}</textarea></label>`,
  colar:x=>`<label>Um nome por linha<textarea name="nomes" style="min-height:200px">${esc(x.nomes)}</textarea></label><label>De quem são<select name="lado">${op(QUEM,x.lado||'Os dois')}</select></label><label>Etiqueta<select name="etiqueta"><option value="">${SEM}</option>${op(ETIQ.map(e=>e[0]),x.etiqueta)}</select></label><label class="caixa"><input name="padrinho" type="checkbox"${x.padrinho?' checked':''}>São padrinhos e madrinhas</label><p class="mudo">Cada linha entra como 1 pessoa, ainda a convidar. Nomes que já estão na lista são ignorados.</p>`
 };
-const TIT={tarefas:'tarefa',fornecedores:'orçamento',convidados:'convidado'};
+const TIT={gastos:'gasto',tarefas:'tarefa',fornecedores:'orçamento',convidados:'convidado'};
 function abre(tipo,id,rasc){
   const x=rasc||(tipo==='cfg'?cfg:id?D[tipo].find(i=>i.id===id):{});if(!x)return;
   fechaMenu();form={tipo,id,antes:null};
-  const t=tipo==='cfg'?'O casamento':tipo==='artes'?ARTE[id]:tipo==='colar'?'Colar vários nomes':(id?'Editar ':'Novo ').replace('Novo ',tipo==='tarefas'?'Nova ':'Novo ')+TIT[tipo];
+  const t=tipo==='cfg'?'O casamento':tipo==='gastos'&&id?esc(x.nome):tipo==='artes'?ARTE[id]:tipo==='colar'?'Colar vários nomes':(id?'Editar ':'Novo ').replace('Novo ',tipo==='tarefas'?'Nova ':'Novo ')+TIT[tipo];
   $('form').innerHTML=`<h2 id="dlg-t">${t}</h2>${CAMPOS[tipo](x)}<p id="erro" role="alert"></p><div class="acoes">${id&&tipo!=='artes'?'<button type="button" class="link apagar" data-apagar>Apagar</button>':''}<button type="button" class="sec" data-fecha>Cancelar</button><button class="pri">Salvar</button></div>`;
   const orig=tipo==='cfg'?cfg:id?D[tipo].find(i=>i.id===id):null;form.antes=orig?JSON.parse(JSON.stringify(orig)):null;
   if(!$('dlg').open)$('dlg').showModal();
@@ -349,18 +355,18 @@ function cru(){ /* valores como digitados, também usados no rascunho */
   const o={};$('form').querySelectorAll('[name]:not([name^=p-])').forEach(e=>o[e.name]=e.type==='checkbox'?e.checked:e.value.trim());
   if(form.tipo==='fornecedores')o.pagamentos=[...$('form').querySelectorAll('.pag')].map(l=>{const g=k=>l.querySelector(`[name=p-${k}]`);return{txt:g('valor').value,vence:g('vence').value,pago:g('pago').checked}});
   return o}
-const convida=(id,t)=>{if(tiposDe(t).length)toast('Tarefa criada.','Inserir orçamento',()=>abre('tarefas',id))};
+const convida=(id,t)=>{if(/^(contratar|encomendar|comprar|alugar)\b/i.test(t.titulo))toast('Tarefa criada.','Ligar a um gasto',()=>abre('gastos',null,{nome:semVerbo(t.titulo),tarefa:id}))};
 async function salva(){
   const{tipo,id,antes}=form,o=cru(),erro=m=>{$('erro').textContent=m;if(/pagamento/i.test(m))$('form').querySelector('details').open=true};erro('');
   if(tipo==='tarefas'&&!o.titulo)return erro('Escreva a tarefa.');
-  if(tipo==='tarefas'&&$('o-nome')&&oCampos.some(i=>$(i).value.trim())&&!await lanca())return; /* orçamento digitado e ainda não inserido vai junto */
+  if(tipo==='gastos'&&!o.nome){$('form').querySelector('details')?.setAttribute('open','');return erro('Escreva o nome do gasto.')}
+  if($('o-nome')&&oCampos.some(i=>$(i).value.trim())&&!await lanca())return; /* orçamento digitado e ainda não inserido vai junto */
   if(tipo==='convidados'){if(!o.nome)return erro('Escreva o nome.');o.pessoas=Math.min(50,Math.max(1,Math.round(+o.pessoas)||1));if(o.convite!=='A convidar')o.na_final=true}
   if(tipo==='artes'&&o.link&&!/^https:\/\//.test(o.link))return erro('O link precisa começar com https://');
   if(tipo==='cfg'){o.teto=lerValor(o.teto);if(o.teto===null)return erro('Confira o teto. Exemplo: 12.500,00')}
   if(tipo==='fornecedores'){if(!o.nome)return erro('Escreva o nome do fornecedor.');o.valor=lerValor(o.valor);if(o.valor===null)return erro('Confira o valor total. Exemplo: 12.500,00');
     if(o.fase==='Contratado'&&!o.valor)return erro('Informe o valor antes de aprovar.');
-    const lig=D.tarefas.find(t=>t.id===o.tarefa),kt=lig?tiposDe(lig):[];
-    if(antes&&o.tipo!==antes.tipo&&o.tarefa===antes.tarefa&&kt.length&&!kt.includes('Outro')&&!kt.includes(o.tipo))o.tarefa=''; /* mudou de tipo: sai da tarefa antiga */
+    if(!o.gasto)return erro('Escolha o gasto deste orçamento.');
     o.pagamentos=o.pagamentos.map(p=>({valor:lerValor(p.txt),vence:p.vence,pago:p.pago}));if(o.pagamentos.some(p=>p.valor===null))return erro('Confira o valor dos pagamentos.');
     o.pagamentos=o.pagamentos.filter(p=>p.valor||p.vence);const s=o.pagamentos.reduce((a,p)=>a+p.valor,0);
     if(s>o.valor+.004)return erro(`Os pagamentos somam ${rs(s)}, mais que o valor total.`)}
@@ -373,7 +379,9 @@ async function salva(){
     if(ok)toast(k===1?'1 convite adicionado.':k+' convites adicionados.');else if(k)erro(`${k} de ${nv.length} foram salvos. Salve de novo para completar.`);
   }else if(tipo==='cfg'){ok=await gravar('config','casamento','update',o)}
   else if(id){const m={};for(const k in o)if(JSON.stringify(o[k])!==JSON.stringify(antes?.[k]))m[k]=o[k];if(Object.keys(m).length)ok=await gravar(tipo,id,'update',m)}
-  else{const nv=novoId();ok=await gravar(tipo,nv,'insert',tipo==='tarefas'?{...o,feita:false,criada:hoje()}:o);if(ok&&tipo==='tarefas')$('dlg').close(),convida(nv,o)}
+  else{const nv=novoId();
+    if(tipo==='gastos'&&o.tarefa==='nova'){const tn=novoId(),c=o.nome;ok=await gravar('tarefas',tn,'insert',{titulo:('Contratar '+(/^.[A-ZÀ-Ý]/.test(c)?c:c.charAt(0).toLowerCase()+c.slice(1))).slice(0,200),quem:'Os dois',prazo:'',decisao:false,obs:'',feita:false,criada:hoje()});if(ok)o.tarefa=tn}
+    if(ok)ok=await gravar(tipo,nv,'insert',tipo==='tarefas'?{...o,feita:false,criada:hoje()}:o);if(ok&&tipo==='tarefas')$('dlg').close(),convida(nv,o)}
   bt.disabled=false;bt.textContent='Salvar';if(ok&&$('dlg').open)$('dlg').close();
 }
 async function sugere(){
@@ -387,10 +395,10 @@ async function sugere(){
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.tab){if(location.hash.slice(1)!==d.tab)location.hash=d.tab;vai(d.tab)}
-  else if(d.abre){const[c,i]=d.abre.split('/'),v=c==='fornecedores'?sai():null;abre(c,i);if(form&&v)form.volta=v}
+  else if(d.abre){const[c,i]=d.abre.split('/');salta(c,i)}
   else if('lanca'in d)lanca();
   else if('det'in d){const ab=$('o-det').hidden;detalhes(ab);if(ab)$('o-obs').focus()}
-  else if('bloco'in d){abreBloco();$('o-nome').focus()}
+  else if('gasto'in d){const t=D.tarefas.find(x=>x.id===form.id);salta('gastos',null,{nome:semVerbo(t.titulo),tarefa:t.id})}
   else if(d.conclui){b.disabled=true;await conclui(d.conclui);b.disabled=false}
   else if(d.novo)d.novo==='padrinhos'?abre('convidados',null,{padrinho:true}):abre(d.novo);
   else if(d.aprova||d.recusa){b.disabled=true;await(d.aprova?aprova(d.aprova):recusa(d.recusa));b.disabled=false}
@@ -398,7 +406,6 @@ document.addEventListener('click',async ev=>{
   else if(d.avanca){const a=D.artes.find(x=>x.id===d.avanca),e=ETAPAS.indexOf(a?.fase);if(a&&e<5&&!b.disabled){b.disabled=true;const de=a.fase;if(await gravar('artes',a.id,'update',{fase:ETAPAS[e+1]}))toast('Etapa concluída: '+de.toLowerCase()+'.','Desfazer',()=>gravar('artes',d.avanca,'update',{fase:de}))}}
   else if('cfg'in d)abre('cfg');
   else if('divide'in d)editaDivisao();
-  else if(d.item)folhaItem(+d.item);
   else if('colar'in d)abre('colar',null,{padrinho:aba==='padrinhos'});
   else if('sugerir'in d||b.id==='sugerir'){b.disabled=true;await sugere();b.disabled=false}
   else if(d.feita){const t=D.tarefas.find(x=>x.id===d.feita);if(t){const m={feita:!t.feita,feita_em:t.feita?null:new Date().toISOString()};Object.assign(t,m);pinta();gravar('tarefas',t.id,'update',m)}}
@@ -411,7 +418,7 @@ document.addEventListener('click',async ev=>{
   else if('fecha'in d)$('dlg').close();
   else if('mais'in d){$('pags').insertAdjacentHTML('beforeend',pagLinha());$('pags').lastElementChild.querySelector('input').focus()}
   else if('tira'in d)b.closest('.pag').remove();
-  else if('apagar'in d){const{tipo,id}=form;$('dlg').close();apagar(tipo,id)}
+  else if('apagar'in d){const{tipo,id}=form;if(tipo==='gastos'&&D.fornecedores.some(f=>f.gasto===id))return toast('Este gasto tem orçamentos. Apague ou mude o gasto deles antes.');$('dlg').close();apagar(tipo,id)}
 });
 $('form').addEventListener('submit',e=>{e.preventDefault();if(form.tipo!=='folha')salva()});
 $('form').addEventListener('keydown',e=>{if(e.key==='Enter'&&['o-nome','o-valor'].includes(e.target.id)){e.preventDefault();lanca()}});
