@@ -222,7 +222,7 @@ function conta1(i){const l=D.fornecedores.filter(f=>itemDe(f)===i[0]),ap=l.filte
 function cabe(f){const i=ITENS.find(x=>x[0]===itemDe(f)),c=conta1(i);
   return ` Entrou em ${i[0]}${!n(cfg.teto)?'':c.sobra<-.004?`, que passou ${rs(-c.sobra)} do previsto`:`, que ainda tem ${rs(c.sobra)}`}.`}
 function liGasto(g){const a=aprovadosDo(g),v=a.reduce((s,f)=>s+n(f.valor),0),pg=a.reduce((s,f)=>s+pagos(f),0),pr=a.flatMap(f=>f.pagamentos||[]).filter(p=>!p.pago&&valida(p.vence)).sort((x,y)=>x.vence.localeCompare(y.vence))[0];
-  return `<li class="it"><button class="corpo" data-abre="gastos/${esc(g.id)}"><span class="nome">${esc(g.nome)}</span>${a.length?`<span class="meta"><span>${a.map(f=>esc(f.nome)).join(', ')}</span>${pg>=v-.004?'<span class="ok">Pago</span>':(pg?`<span>Pago ${rs(pg)}</span>`:'')+(pr?vence(pr):'')}</span>`:''}</button><span class="val">${a.length?`<b>${rs(v)}</b>`:''}<span class="selo ${a.length?'ok':''}">${estado(g)}</span></span></li>`}
+  return `<li class="it"><button class="corpo" data-abre="gastos/${esc(g.id)}"><span class="nome">${esc(g.nome)}</span>${a.length?`<span class="meta"><span>${a.map(f=>esc(f.nome)).join(', ')}</span>${pg>=v-.004?'<span class="ok">Pago</span>':(pg?`<span>Pago ${rs(pg)}</span>`:'')+(pr?vence(pr):'')}</span>`:''}</button><span class="val">${a.length?`<b>${rs(v)}</b>`:''}${a.length?`<span class="selo ok">${estado(g)}</span>`:`<button class="selo orca" data-orca="${esc(g.id)}" aria-label="Lançar orçamento de ${esc(g.nome)}">${estado(g)}</button>`}</span></li>`}
 function vDivisao(){const teto=n(cfg.teto);
   $('divisao').innerHTML=`<div class="cab"><button class="link" data-novo="gastos">Adicionar gasto</button><button class="link" data-divide>Editar porcentagens</button></div>${teto?'':'<div class="cartao chama"><p>Definam o teto de gastos para ver quanto cabe em cada item.</p><button class="pri" data-cfg>Definir teto</button></div>'}${ITENS.map(i=>{const c=conta1(i),p=c.prev?c.ap/c.prev*100:0,mais=teto&&c.sobra<-.004,gs=D.gastos.filter(g=>itemG(g)===i[0]).sort(porOrdem);
     return `<section class="cartao fatia"><div class="l1"><h3>${i[0]}</h3><b>${teto?rs(c.prev):pct(fatia(i))}</b></div><div class="barra" aria-hidden="true"><i class="${mais?'alem':''}" style="width:${Math.min(100,p)}%"></i></div><p class="l1 mudo"><span>${teto?pct(fatia(i)):''}${c.ap?(teto?', ':'')+'aprovado '+rs(c.ap):''}</span>${teto?`<span class="${mais?'tarde':''}">${mais?'Passou '+rs(-c.sobra):c.ap?'Resta '+rs(c.sobra):''}</span>`:''}</p>${gs.length?`<ul>${gs.map(liGasto).join('')}</ul>`:''}</section>`}).join('')}`}
@@ -393,9 +393,11 @@ async function sugere(){
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',async ev=>{
-  const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+  /* o valor e o selo ao lado do nome também abrem a linha */
+  const b=ev.target.closest('button')||ev.target.closest('li.it,.orc .it')?.querySelector('.corpo[data-abre]');if(!b)return;const d=b.dataset;
   if(d.tab){if(location.hash.slice(1)!==d.tab)location.hash=d.tab;vai(d.tab)}
   else if(d.abre){const[c,i]=d.abre.split('/');salta(c,i)}
+  else if(d.orca){salta('gastos',d.orca);const i=$('o-nome');if(i){i.focus({preventScroll:true});i.closest('.novo-orc').scrollIntoView({block:'center'})}}
   else if('lanca'in d)lanca();
   else if('det'in d){const ab=$('o-det').hidden;detalhes(ab);if(ab)$('o-obs').focus()}
   else if('gasto'in d){const t=D.tarefas.find(x=>x.id===form.id);salta('gastos',null,{nome:semVerbo(t.titulo),tarefa:t.id})}
